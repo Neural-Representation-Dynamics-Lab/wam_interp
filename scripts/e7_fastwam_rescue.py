@@ -8,9 +8,15 @@ at its last state) are rendered in a second copy of the scene with the variant's
 set to the current observation, and the clip's VAE latents replace the generated future before the action
 expert reads it.
 
---future native builds the same clips but keeps the generated future, so its episodes must equal the normal
-run's. The scene copy renders in its own GL context and draws its noise from its own numpy state; the live
-episode's context and numpy state are restored after every use.
+--offset shifts the source future by that many steps, for an alignment dose-response. --future roundtrip
+replaces the generated future with itself decoded to uint8 frames, frame zero set to the current
+observation, and encoded again, the path the source frames take. --future native builds the source clips
+but keeps the generated future, so its episodes must equal the normal run's.
+
+When the future is replaced, every call first runs once with the generated future and records how far the
+executed chunk is from that one. The second run must generate the same future. The scene copy renders in
+its own GL context and draws its noise from its own numpy state; the live episode's context and numpy state
+are restored after every use.
 
     python scripts/e7_fastwam_rescue.py --future rollout --seed 47 --task-ids 9 23 \\
         --sources results/e7_rescue/sources.json --output-dir results/e7_rescue \\
@@ -124,8 +130,8 @@ class Source:
         index = int(np.argmin(distance))
         return self.warmup + index, float(distance[index])
 
-    def frames(self, start):
-        return [min(start + step, len(self.states) - 1) for step in FRAME_STEPS]
+    def frames(self, start, offset=0):
+        return [min(max(start + offset + step, 0), len(self.states) - 1) for step in FRAME_STEPS]
 
 
 def encode(model, clip):
@@ -135,12 +141,26 @@ def encode(model, clip):
         return model.vae.model.encode(tensor * (2.0 / 255.0) - 1.0, model.vae.scale)
 
 
-class RescuePolicy:
-    """Evaluation adapter that replaces each call's generated future with the source's, or only builds it."""
+def decode(model, latents):
+    """The nine uint8 frames of Fast-WAM's VAE decode, inverting encode's transform."""
+    with torch.inference_mode():
+        video = model.vae.model.decode(latents.to(model.device, model.torch_dtype), model.vae.scale).clamp(-1, 1)
+    rgb = ((video.float() + 1.0) * 127.5).round().to(torch.uint8)
+    return rgb[0].permute(1, 2, 3, 0).cpu().numpy()
 
-    def __init__(self, adapter, sources, *, replace_future, base_seed, suite, resolution, warmup):
-        self.adapter, self.sources, self.replace_future = adapter, sources, replace_future
+
+def live_frame(cameras):
+    """The current observation as one frame of a paired-camera clip."""
+    return paired_camera_clip(*(np.repeat(cameras[c][None], 9, axis=0) for c in ("agentview", "wrist")))[0]
+
+
+class RescuePolicy:
+    """Evaluation adapter that replaces each call's generated future, or only builds the source clip."""
+
+    def __init__(self, adapter, sources, *, future, offset, base_seed, suite, resolution, warmup, executed_steps):
+        self.adapter, self.sources, self.future, self.offset = adapter, sources, future, offset
         self.base_seed, self.suite, self.resolution, self.warmup = base_seed, suite, resolution, warmup
+        self.executed_steps = executed_steps
         self.episode = self.observation = None
 
     def __getattr__(self, name):
@@ -174,11 +194,19 @@ class RescuePolicy:
     def predict_action(self, request):
         episode, model = self.episode, self.adapter.model
         start, distance = episode.source.match(episode.scene.features(episode.live.get_sim_state()))
-        indices = episode.source.frames(start)
-        rendered = episode.scene.render(episode.source.states[indices[1:]], request.seed % 2**32)
-        cameras = self.observation.cameras
-        clip = paired_camera_clip(np.stack([cameras["agentview"]] + [a for a, _ in rendered]),
-                                  np.stack([cameras["wrist"]] + [w for _, w in rendered]))
+        with capture_future(model) as own:
+            normal = self.adapter.predict_action(request)
+        generated = own["original"]
+
+        cameras, indices = self.observation.cameras, None
+        if self.future == "roundtrip":
+            clip = decode(model, generated)
+            clip[0] = live_frame(cameras)
+        else:
+            indices = episode.source.frames(start, self.offset)
+            rendered = episode.scene.render(episode.source.states[indices[1:]], request.seed % 2**32)
+            clip = paired_camera_clip(np.stack([cameras["agentview"]] + [a for a, _ in rendered]),
+                                      np.stack([cameras["wrist"]] + [w for _, w in rendered]))
         image = torch.as_tensor(clip[0].copy(), device=model.device).permute(2, 0, 1).unsqueeze(0)
         if not torch.equal(image.to(model.torch_dtype) * (2.0 / 255.0) - 1.0, request.observation.image):
             raise RuntimeError("Clip frame zero differs from the policy's observation")
@@ -188,17 +216,23 @@ class RescuePolicy:
             if not np.array_equal(reference["future"][:, :, 1:], donor[:, :, 1:].float().cpu().numpy()):
                 raise RuntimeError("Clip latents differ from encode_reference_video")
 
-        with capture_future(model, donor if self.replace_future else None) as captured:
-            result = self.adapter.predict_action(request)
-        source, generated = donor.cpu(), captured["original"]
-        expected = source if self.replace_future else generated
+        if self.future == "native":
+            result, captured, expected = normal, own, generated
+        else:
+            with capture_future(model, donor) as captured:
+                result = self.adapter.predict_action(request)
+            if not torch.equal(captured["original"], generated):
+                raise RuntimeError("The two runs of this call generated different futures")
+            expected = donor.cpu()
         if not torch.equal(captured["used"][:, :, 1:], expected[:, :, 1:]):
             raise RuntimeError("The future the action expert read is not the intended one")
-        source, generated = source.float(), generated.float()
+        replacement, generated = donor.float().cpu(), generated.float()
+        moved = (result.actions - normal.actions).abs().float()
         result.metadata["rescue"] = {
             "source_index": start, "distance_m": distance, "source_frames": indices,
-            "anchor_error": float((source[:, :, :1] - generated[:, :, :1]).abs().max()),
-            "future_abs_diff": float((source[:, :, 1:] - generated[:, :, 1:]).abs().mean())}
+            "anchor_error": float((replacement[:, :, :1] - generated[:, :, :1]).abs().max()),
+            "future_abs_diff": float((replacement[:, :, 1:] - generated[:, :, 1:]).abs().mean()),
+            "action_abs_diff": {"executed": float(moved[:self.executed_steps].mean()), "chunk": float(moved.mean())}}
         episode.calls += 1
         return result
 
@@ -219,7 +253,8 @@ class RescueRecorder(RolloutRecorder):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--future", choices=("rollout", "native"), required=True)
+    parser.add_argument("--future", choices=("rollout", "roundtrip", "native"), required=True)
+    parser.add_argument("--offset", type=int, default=0, help="steps to shift the source future by (rollout only)")
     parser.add_argument("--sources", type=Path, required=True, help="JSON mapping variant to source rollout")
     parser.add_argument("--checkpoint", type=Path, required=True)
     parser.add_argument("--dataset-stats", type=Path, required=True)
@@ -231,18 +266,22 @@ def main():
     missing = [variant for variant in args.task_ids if variant not in sources or not sources[variant].is_file()]
     if missing:
         parser.error(f"no source rollout for {missing}")
+    if args.offset and args.future != "rollout":
+        parser.error("--offset only applies to --future rollout")
 
     adapter = load_adapter(args.checkpoint, args.dataset_stats)
     suite = identify_benchmark(LiberoPlusEvalConfig(task_suite_name="libero_10"))[0]
-    policy = RescuePolicy(adapter, sources, replace_future=args.future == "rollout", base_seed=args.seed,
+    policy = RescuePolicy(adapter, sources, future=args.future, offset=args.offset, base_seed=args.seed,
                           suite=suite, resolution=e7.PROTOCOL["camera_resolution"],
-                          warmup=e7.PROTOCOL["num_steps_wait"])
+                          warmup=e7.PROTOCOL["num_steps_wait"], executed_steps=e7.PROTOCOL["replan_steps"])
     metadata = {"experiment": "E7 Fast-WAM rescue", "future": args.future, "condition": "idm", "fastwam_task": TASK,
                 "checkpoint": str(args.checkpoint), "checkpoint_sha256": file_hash(args.checkpoint),
                 "dataset_stats_sha256": file_hash(args.dataset_stats), "frame_steps": FRAME_STEPS,
+                "offset_steps": args.offset,
                 "sources": {str(v): {"path": str(sources[v]), "sha256": file_hash(sources[v])} for v in args.task_ids},
                 "match": "nearest source state after warm-up by end-effector, gripper joint and object positions"}
-    output_dir = args.output_dir / "ood" / args.future
+    arm = f"{args.future}{args.offset:+d}" if args.offset else args.future
+    output_dir = args.output_dir / "ood" / arm
     recorder = RescueRecorder(output_dir / "rollouts", args.seed, policy)
     plus_runner.reset_to_initial_state, plus_runner.step_libero = recorder.reset, recorder.step
     config = LiberoPlusEvalConfig(task_suite_name="libero_10", task_ids=tuple(args.task_ids), num_trials=1,
@@ -252,7 +291,7 @@ def main():
     recorder.save()
     policy.finish()
     successes = sum(trial["success"] for trial in report["trials"])
-    print(f"RESULT ood {args.future} {successes}/{len(report['trials'])} {report['output_path']}", flush=True)
+    print(f"RESULT ood {arm} {successes}/{len(report['trials'])} {report['output_path']}", flush=True)
 
 
 if __name__ == "__main__":

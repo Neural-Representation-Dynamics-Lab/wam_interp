@@ -12,6 +12,11 @@ expert reads it.
 from, without sensor noise, so the future carries no shift while frame zero still does. It applies to texture,
 lighting and sensor-noise variants, whose scenes differ from the original only in appearance.
 
+--future branch starts the future where the arm actually is: at every call the scene copy takes the live
+simulator state and is driven for 32 steps by the source actions from the matched state on, each re-aimed at
+the end-effector position the source had at that step, so the arm joins the source path. The frames come from
+those 32 steps, rendered as for rollout.
+
 --offset shifts the source future by that many steps, for an alignment dose-response. --future roundtrip
 replaces the generated future with itself decoded to uint8 frames, frame zero set to the current
 observation, and encoded again, the path the source frames take. --future native builds the source clips
@@ -35,6 +40,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
 
+import mujoco
 import numpy as np
 import torch
 
@@ -50,6 +56,7 @@ from wam_interp.experiments.futures import capture_future
 from wam_interp.experiments.simulator_video import encode_reference_video, paired_camera_clip
 
 FRAME_STEPS = tuple(range(0, 33, 4))  # Fast-WAM's nine video frames over a 32-step chunk
+POSITION_SCALE = 0.05  # metres per unit of the OSC_POSE position action
 # Texture, lighting and sensor-noise variants: the original scene with a changed appearance.
 APPEARANCE_SUFFIX = re.compile(r"_(table|tb|light)_\d+$|_view_0_0_100_0_0_initstate_0_noise_\d+$")
 
@@ -93,6 +100,30 @@ def gl_context(env):
     return env.env.sim._render_context_offscreen.gl_ctx
 
 
+def copy_values(source, target):
+    """Every array and scalar attribute of a robosuite object, which is where it keeps its state."""
+    for name, value in vars(source).items():
+        if isinstance(value, np.ndarray):
+            setattr(target, name, value.copy())
+        elif isinstance(value, (bool, int, float)):
+            setattr(target, name, value)
+
+
+def copy_episode_state(live, env):
+    """Put env where the live episode is: MuJoCo's integration state, the step count, and what the controller and
+    gripper keep outside the simulator (goal, last update, gripper command)."""
+    source, target = live.env.sim, env.env.sim
+    kind = mujoco.mjtState.mjSTATE_INTEGRATION
+    state = np.empty(mujoco.mj_stateSize(source.model._model, kind))
+    mujoco.mj_getState(source.model._model, source.data._data, state, kind)
+    mujoco.mj_setState(target.model._model, target.data._data, state, kind)
+    target.forward()
+    here, there = live.env.robots[0], env.env.robots[0]
+    copy_values(here.controller, there.controller)
+    copy_values(here.gripper, there.gripper)
+    env.env.timestep, env.env.done = live.env.timestep, False
+
+
 class SceneCopy:
     """A second simulator of the live variant, or of its unperturbed original, created and reset as the runner does."""
 
@@ -128,6 +159,22 @@ class SceneCopy:
         finally:
             gl_context(self.live).make_current()
 
+    def branch(self, source, start):
+        """From the live state, the copy's states at frame steps 4 to 32 under the source's re-aimed actions."""
+        copy_episode_state(self.live, self.env)
+        gl_context(self.env).make_current()
+        try:
+            states = []
+            with own_numpy_state():
+                for step in range(FRAME_STEPS[-1]):
+                    self.env.env.sim.forward()
+                    self.env.step(source.command(start + step, positions(self.env)[:3]))
+                    if step + 1 in FRAME_STEPS:
+                        states.append(self.env.get_sim_state())
+            return np.stack(states)
+        finally:
+            gl_context(self.live).make_current()
+
     def close(self):
         self.env.close()
 
@@ -136,7 +183,8 @@ class Source:
     """A successful rollout of the variant and its positions, computed in the scene copy."""
 
     def __init__(self, path, scene, warmup):
-        self.states = np.load(path)["states"]
+        rollout = np.load(path)
+        self.states, self.actions = rollout["states"], rollout["actions"]
         self.positions = np.stack([scene.features(state) for state in self.states])
         self.warmup = warmup
 
@@ -147,6 +195,16 @@ class Source:
 
     def frames(self, start, offset=0):
         return [min(max(start + offset + step, 0), len(self.states) - 1) for step in FRAME_STEPS]
+
+    def command(self, index, eef):
+        """The source action at index, its position part re-aimed from eef at the source's end-effector goal there.
+        Past the last action the arm holds the final position with the last gripper command."""
+        if index < len(self.actions):
+            action = self.actions[index].copy()
+        else:
+            index, action = len(self.actions), np.r_[np.zeros(6), self.actions[-1, -1]]
+        action[:3] += (self.positions[index, :3] - eef) / POSITION_SCALE
+        return action
 
 
 def encode(model, clip):
@@ -222,14 +280,19 @@ class RescuePolicy:
             normal = self.adapter.predict_action(request)
         generated = own["original"]
 
-        cameras, indices = self.observation.cameras, None
+        cameras, indices, apart = self.observation.cameras, None, None
         if self.future == "roundtrip":
             clip = decode(model, generated)
             clip[0] = live_frame(cameras)
         else:
             indices = episode.source.frames(start, self.offset)
+            states = episode.source.states[indices[1:]]
+            if self.future == "branch":
+                states = episode.scene.branch(episode.source, start)
+                apart = [float(np.linalg.norm(episode.scene.features(state) - episode.source.positions[index]))
+                         for state, index in zip(states, indices[1:])]
             noise_seed = None if self.future == "unperturbed" else request.seed % 2**32
-            rendered = episode.scene.render(episode.source.states[indices[1:]], noise_seed)
+            rendered = episode.scene.render(states, noise_seed)
             clip = paired_camera_clip(np.stack([cameras["agentview"]] + [a for a, _ in rendered]),
                                       np.stack([cameras["wrist"]] + [w for _, w in rendered]))
         image = torch.as_tensor(clip[0].copy(), device=model.device).permute(2, 0, 1).unsqueeze(0)
@@ -254,7 +317,7 @@ class RescuePolicy:
         replacement, generated = donor.float().cpu(), generated.float()
         moved = (result.actions - normal.actions).abs().float()
         result.metadata["rescue"] = {
-            "source_index": start, "distance_m": distance, "source_frames": indices,
+            "source_index": start, "distance_m": distance, "source_frames": indices, "branch_apart_m": apart,
             "anchor_error": float((replacement[:, :, :1] - generated[:, :, :1]).abs().max()),
             "future_abs_diff": float((replacement[:, :, 1:] - generated[:, :, 1:]).abs().mean()),
             "action_abs_diff": {"executed": float(moved[:self.executed_steps].mean()), "chunk": float(moved.mean())}}
@@ -278,7 +341,7 @@ class RescueRecorder(RolloutRecorder):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--future", choices=("rollout", "unperturbed", "roundtrip", "native"), required=True)
+    parser.add_argument("--future", choices=("rollout", "branch", "unperturbed", "roundtrip", "native"), required=True)
     parser.add_argument("--offset", type=int, default=0, help="steps to shift the source future by (rollout only)")
     parser.add_argument("--sources", type=Path, required=True, help="JSON mapping variant to source rollout")
     parser.add_argument("--checkpoint", type=Path, required=True)

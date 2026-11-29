@@ -8,6 +8,10 @@ at its last state) are rendered in a second copy of the scene with the variant's
 set to the current observation, and the clip's VAE latents replace the generated future before the action
 expert reads it.
 
+--future unperturbed renders the same source states in the original libero_10 scene the variant was made
+from, without sensor noise, so the future carries no shift while frame zero still does. It applies to texture,
+lighting and sensor-noise variants, whose scenes differ from the original only in appearance.
+
 --offset shifts the source future by that many steps, for an alignment dose-response. --future roundtrip
 replaces the generated future with itself decoded to uint8 frames, frame zero set to the current
 observation, and encoded again, the path the source frames take. --future native builds the source clips
@@ -26,6 +30,7 @@ are restored after every use.
 
 import argparse
 import json
+import re
 from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
@@ -45,6 +50,8 @@ from wam_interp.experiments.futures import capture_future
 from wam_interp.experiments.simulator_video import encode_reference_video, paired_camera_clip
 
 FRAME_STEPS = tuple(range(0, 33, 4))  # Fast-WAM's nine video frames over a 32-step chunk
+# Texture, lighting and sensor-noise variants: the original scene with a changed appearance.
+APPEARANCE_SUFFIX = re.compile(r"_(table|tb|light)_\d+$|_view_0_0_100_0_0_initstate_0_noise_\d+$")
 
 
 @contextmanager
@@ -74,12 +81,20 @@ def sensor_noise(env, image):
     return type(env).step(SimpleNamespace(noise=env.noise, env=frame), None)[0]["agentview_image"]
 
 
+def unperturbed_task(task, originals):
+    """The original libero_10 task an appearance variant was made from."""
+    match = APPEARANCE_SUFFIX.search(task.name)
+    if match is None:
+        raise ValueError(f"{task.name} has no unperturbed scene")
+    return originals[task.name[:match.start()]]
+
+
 def gl_context(env):
     return env.env.sim._render_context_offscreen.gl_ctx
 
 
 class SceneCopy:
-    """A second simulator of the live variant, created and reset the way the runner does it."""
+    """A second simulator of the live variant, or of its unperturbed original, created and reset as the runner does."""
 
     def __init__(self, live, task, resolution, env_seed, episode_seed):
         self.live = live
@@ -157,10 +172,11 @@ def live_frame(cameras):
 class RescuePolicy:
     """Evaluation adapter that replaces each call's generated future, or only builds the source clip."""
 
-    def __init__(self, adapter, sources, *, future, offset, base_seed, suite, resolution, warmup, executed_steps):
+    def __init__(self, adapter, sources, *, future, offset, base_seed, suite, originals, resolution, warmup,
+                 executed_steps):
         self.adapter, self.sources, self.future, self.offset = adapter, sources, future, offset
-        self.base_seed, self.suite, self.resolution, self.warmup = base_seed, suite, resolution, warmup
-        self.executed_steps = executed_steps
+        self.base_seed, self.suite, self.originals = base_seed, suite, originals
+        self.resolution, self.warmup, self.executed_steps = resolution, warmup, executed_steps
         self.episode = self.observation = None
 
     def __getattr__(self, name):
@@ -171,12 +187,20 @@ class RescuePolicy:
     def start(self, env, task_id, trial_index):
         self.finish()
         seeds = (_episode_seed(self.base_seed, task_id, 0), _episode_seed(self.base_seed, task_id, trial_index))
-        scene = SceneCopy(env, self.suite.get_task(task_id), self.resolution, *seeds)
+        task = self.suite.get_task(task_id)
+        if self.future == "unperturbed":
+            task = unperturbed_task(task, self.originals)
+        scene = SceneCopy(env, task, self.resolution, *seeds)
         self.episode = SimpleNamespace(live=env, scene=scene, source=Source(self.sources[task_id], scene, self.warmup),
                                        calls=0)
 
     def check_reset(self, initial_state, observation):
-        """The scene copy must render the reset state exactly as the live simulator did."""
+        """The scene copy must render the reset state exactly as the live simulator did. The unperturbed scene
+        renders it differently by design, so there the arm and objects must be in the same place."""
+        if self.future == "unperturbed":
+            if not np.array_equal(self.episode.scene.features(initial_state), positions(self.episode.live)):
+                raise RuntimeError("The unperturbed scene places the reset state differently")
+            return
         (agentview, wrist), = self.episode.scene.render([initial_state])
         if not (np.array_equal(agentview, observation.cameras["agentview"])
                 and np.array_equal(wrist, observation.cameras["wrist"])):
@@ -204,7 +228,8 @@ class RescuePolicy:
             clip[0] = live_frame(cameras)
         else:
             indices = episode.source.frames(start, self.offset)
-            rendered = episode.scene.render(episode.source.states[indices[1:]], request.seed % 2**32)
+            noise_seed = None if self.future == "unperturbed" else request.seed % 2**32
+            rendered = episode.scene.render(episode.source.states[indices[1:]], noise_seed)
             clip = paired_camera_clip(np.stack([cameras["agentview"]] + [a for a, _ in rendered]),
                                       np.stack([cameras["wrist"]] + [w for _, w in rendered]))
         image = torch.as_tensor(clip[0].copy(), device=model.device).permute(2, 0, 1).unsqueeze(0)
@@ -253,7 +278,7 @@ class RescueRecorder(RolloutRecorder):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--future", choices=("rollout", "roundtrip", "native"), required=True)
+    parser.add_argument("--future", choices=("rollout", "unperturbed", "roundtrip", "native"), required=True)
     parser.add_argument("--offset", type=int, default=0, help="steps to shift the source future by (rollout only)")
     parser.add_argument("--sources", type=Path, required=True, help="JSON mapping variant to source rollout")
     parser.add_argument("--checkpoint", type=Path, required=True)
@@ -269,15 +294,23 @@ def main():
     if args.offset and args.future != "rollout":
         parser.error("--offset only applies to --future rollout")
 
-    adapter = load_adapter(args.checkpoint, args.dataset_stats)
     suite = identify_benchmark(LiberoPlusEvalConfig(task_suite_name="libero_10"))[0]
+    originals = {task.name: task for task, _ in e7.original_tasks()}
+    scenes = {}
+    if args.future == "unperturbed":
+        try:
+            scenes = {str(v): unperturbed_task(suite.get_task(v), originals).name for v in args.task_ids}
+        except ValueError as error:
+            parser.error(str(error))
+
+    adapter = load_adapter(args.checkpoint, args.dataset_stats)
     policy = RescuePolicy(adapter, sources, future=args.future, offset=args.offset, base_seed=args.seed,
-                          suite=suite, resolution=e7.PROTOCOL["camera_resolution"],
+                          suite=suite, originals=originals, resolution=e7.PROTOCOL["camera_resolution"],
                           warmup=e7.PROTOCOL["num_steps_wait"], executed_steps=e7.PROTOCOL["replan_steps"])
     metadata = {"experiment": "E7 Fast-WAM rescue", "future": args.future, "condition": "idm", "fastwam_task": TASK,
                 "checkpoint": str(args.checkpoint), "checkpoint_sha256": file_hash(args.checkpoint),
                 "dataset_stats_sha256": file_hash(args.dataset_stats), "frame_steps": FRAME_STEPS,
-                "offset_steps": args.offset,
+                "offset_steps": args.offset, "unperturbed_scenes": scenes,
                 "sources": {str(v): {"path": str(sources[v]), "sha256": file_hash(sources[v])} for v in args.task_ids},
                 "match": "nearest source state after warm-up by end-effector, gripper joint and object positions"}
     arm = f"{args.future}{args.offset:+d}" if args.offset else args.future

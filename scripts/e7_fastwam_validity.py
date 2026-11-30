@@ -101,8 +101,13 @@ class ValidityPolicy:
         self.episode = Episode(SceneCopy(env, self.task_of(task_id), self.resolution, *seeds))
 
     def check_reset(self, initial_state, observation):
-        """The scene copy must render the reset state exactly as the live simulator did."""
-        (agentview, wrist), = self.episode.scene.render([initial_state])
+        """Give the scene copy the live reset's placement of the fixed bodies, which an environment reused across
+        initial states samples anew and keeps outside the simulator state, then require the copy to render the
+        reset state exactly as the live simulator did."""
+        scene = self.episode.scene
+        live, copy = scene.live.env.sim.model, scene.env.env.sim.model
+        copy.body_pos[:], copy.body_quat[:] = live.body_pos, live.body_quat
+        (agentview, wrist), = scene.render([initial_state])
         if not (np.array_equal(agentview, observation.cameras["agentview"])
                 and np.array_equal(wrist, observation.cameras["wrist"])):
             raise RuntimeError("The scene copy renders the reset state differently")

@@ -1,19 +1,24 @@
 """Roadmap E7 intervention validity: how Fast-WAM acts on futures that reach it by other paths than its own.
 
 At every call the model first runs with its own generated future (native). The same call, with the same state
-and seed, is then run with two replacements:
+and seed, is then run with replacements:
 - roundtrip: the generated future decoded to uint8 frames, frame zero set to the current observation, and
   encoded again;
 - render: a copy of the live simulator executes the native chunk for 32 steps, and the states at Fast-WAM's
   frame steps are rendered as the observations are (the variant's scene and sensor noise), frame zero being the
   current observation. The future shows the trajectory the model's own actions produce.
---execute picks the chunk the episode executes. With native the episode is the normal run and the replacements
-are measured open loop; the rendered frames at steps 4 and 8 can then be compared with the observations the
-live episode reaches, which the next call records.
+- imagined: for each decoded frame of the generated future, the state whose render matches it is searched from
+  the states the render condition reaches (e7_scene_fit.py), and those states are rendered as in render. The
+  future shows what the model imagined, as far as poses in the simulator can show it.
+--replacements picks which of them run (roundtrip and render by default) and --execute the chunk the episode
+executes. With native the episode is the normal run and the replacements are measured open loop; the rendered
+frames at steps 4 and 8 can then be compared with the observations the live episode reaches, which the next call
+records.
 
 Per call and replacement the script records the action difference from the native chunk, per-channel mean and
 standard deviation of the future latents and their distance from the generated ones, the frame error against the
-decoded native future, the VAE reconstruction error of the clip, and the differences between consecutive frames.
+decoded native future, the VAE reconstruction error of the clip, and the differences between consecutive frames;
+for imagined also the search per frame and how far the states found are from those the render condition reaches.
 Episodes are the ten original libero_10 tasks with five initial states (--arm id) or LIBERO-Plus variants
 (--arm ood --task-ids); actions and states are saved as in e7_fastwam_normal.py.
 
@@ -32,6 +37,7 @@ import e7_future_ablation as e7
 import wam_interp.evaluations.LIBERO_PLUS.runner as plus_runner
 from e7_fastwam_normal import TASK, load_adapter
 from e7_fastwam_rescue import FRAME_STEPS, RescueRecorder, SceneCopy, decode, encode, live_frame
+from e7_scene_fit import SceneFit, apart
 from wam_interp.evaluations._libero_rollout import _episode_seed, _to_numpy
 from wam_interp.evaluations.LIBERO import LiberoEvalConfig
 from wam_interp.evaluations.LIBERO_PLUS import LiberoPlusEvalConfig, evaluate_libero_plus
@@ -41,6 +47,8 @@ from wam_interp.experiments.futures import capture_future
 from wam_interp.experiments.simulator_video import paired_camera_clip
 
 CHECKED_STEPS = FRAME_STEPS[1:3]  # rendered frames the live episode reaches within the 10 executed steps
+REPLACEMENTS = ("roundtrip", "render", "imagined")
+FIT = {"evaluations": 20}  # Nelder-Mead evaluations per searched dimension
 
 
 def frame_error(clip, reference):
@@ -62,8 +70,8 @@ def latent_stats(latents):
 class Episode:
     """The scene copy of one episode, and the rendered frames the live episode should reach next."""
 
-    def __init__(self, scene):
-        self.scene = scene
+    def __init__(self, scene, fit):
+        self.scene, self.fit = scene, fit
         self.expected, self.steps, self.checked = None, 0, None
 
     def expect(self, frames):
@@ -83,10 +91,10 @@ class Episode:
 
 
 class ValidityPolicy:
-    """Evaluation adapter that runs every call with its own future and with both replacements."""
+    """Evaluation adapter that runs every call with its own future and with each chosen replacement."""
 
-    def __init__(self, adapter, task_of, *, execute, base_seed, resolution, executed_steps):
-        self.adapter, self.task_of, self.execute = adapter, task_of, execute
+    def __init__(self, adapter, task_of, *, replacements, execute, base_seed, resolution, executed_steps):
+        self.adapter, self.task_of, self.replacements, self.execute = adapter, task_of, replacements, execute
         self.base_seed, self.resolution, self.executed_steps = base_seed, resolution, executed_steps
         self.episode = self.observation = None
 
@@ -98,7 +106,8 @@ class ValidityPolicy:
     def start(self, env, task_id, trial_index):
         self.finish()
         seeds = (_episode_seed(self.base_seed, task_id, 0), _episode_seed(self.base_seed, task_id, trial_index))
-        self.episode = Episode(SceneCopy(env, self.task_of(task_id), self.resolution, *seeds))
+        scene = SceneCopy(env, self.task_of(task_id), self.resolution, *seeds)
+        self.episode = Episode(scene, SceneFit(scene, **FIT) if "imagined" in self.replacements else None)
 
     def check_reset(self, initial_state, observation):
         """Give the scene copy the live reset's placement of the fixed bodies, which an environment reused across
@@ -127,28 +136,44 @@ class ValidityPolicy:
         if callable(observe):
             observe(observation, action)
 
+    def clip(self, rendered):
+        """Rendered frames 1 to 8 as a paired-camera clip whose frame zero is the current observation."""
+        cameras = self.observation.cameras
+        return paired_camera_clip(np.stack([cameras["agentview"]] + [a for a, _ in rendered]),
+                                  np.stack([cameras["wrist"]] + [w for _, w in rendered]))
+
+    def imagine(self, decoded, realized, noise_seed):
+        """The imagined clip, the search for each frame, and how far the states found are from the realized ones."""
+        scene = self.episode.scene
+        start = scene.live.get_sim_state()
+        found, searches = self.episode.fit.fit_frames(decoded[1:], np.concatenate([start[None], realized]))
+        record = {"search": searches, "apart_from_render": apart(scene, found, realized)}
+        return self.clip(scene.render(found, noise_seed)), record
+
     def predict_action(self, request):
-        episode, model, cameras = self.episode, self.adapter.model, self.observation.cameras
+        episode, model = self.episode, self.adapter.model
         with capture_future(model) as own:
             normal = self.adapter.predict_action(request)
         generated = own["original"]
         decoded = decode(model, generated)
 
         roundtrip = decoded.copy()
-        roundtrip[0] = live_frame(cameras)
+        roundtrip[0] = live_frame(self.observation.cameras)
         chunk = _to_numpy(self.adapter.postprocess_actions(normal.actions, environment="libero_plus")).reshape(-1, 7)
         states = episode.scene.drive(lambda step, eef: chunk[step])
         rendered = episode.scene.render(states, request.seed % 2**32)
-        render = paired_camera_clip(np.stack([cameras["agentview"]] + [a for a, _ in rendered]),
-                                    np.stack([cameras["wrist"]] + [w for _, w in rendered]))
-        image = torch.as_tensor(render[0].copy(), device=model.device).permute(2, 0, 1).unsqueeze(0)
+        clips, extra = {"roundtrip": roundtrip, "render": self.clip(rendered)}, {}
+        image = torch.as_tensor(clips["render"][0].copy(), device=model.device).permute(2, 0, 1).unsqueeze(0)
         if not torch.equal(image.to(model.torch_dtype) * (2.0 / 255.0) - 1.0, request.observation.image):
             raise RuntimeError("Clip frame zero differs from the policy's observation")
+        if "imagined" in self.replacements:
+            clips["imagined"], extra["imagined"] = self.imagine(decoded, states, request.seed % 2**32)
 
         record = {"native": {"latent": latent_stats(generated), "frame_steps": frame_steps(decoded)},
                   "render_vs_live_previous_call": episode.checked}
         results = {"native": normal}
-        for name, clip in (("roundtrip", roundtrip), ("render", render)):
+        for name in self.replacements:
+            clip = clips[name]
             donor = encode(model, clip)
             with capture_future(model, donor) as captured:
                 result = self.adapter.predict_action(request)
@@ -163,7 +188,8 @@ class ValidityPolicy:
                 "future_abs_diff": float((replacement[:, :, 1:] - generated.float()[:, :, 1:]).abs().mean()),
                 "anchor_error": float((replacement[:, :, :1] - generated.float()[:, :, :1]).abs().max()),
                 "latent": latent_stats(donor), "frames_vs_native": frame_error(clip, decoded),
-                "reconstruction": frame_error(decode(model, donor), clip), "frame_steps": frame_steps(clip)}
+                "reconstruction": frame_error(decode(model, donor), clip), "frame_steps": frame_steps(clip),
+                **extra.get(name, {})}
             results[name] = result
         episode.expect(rendered[:len(CHECKED_STEPS)] if self.execute == "native" else None)
         result = results[self.execute]
@@ -174,7 +200,8 @@ class ValidityPolicy:
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--arm", choices=("id", "ood"), required=True)
-    parser.add_argument("--execute", choices=("native", "roundtrip", "render"), required=True)
+    parser.add_argument("--replacements", nargs="+", choices=REPLACEMENTS, default=["roundtrip", "render"])
+    parser.add_argument("--execute", choices=("native", *REPLACEMENTS), required=True)
     parser.add_argument("--checkpoint", type=Path, required=True)
     parser.add_argument("--dataset-stats", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
@@ -184,6 +211,9 @@ def main():
     args = parser.parse_args()
     if (args.arm == "ood") != bool(args.task_ids):
         parser.error("--task-ids is required for --arm ood and only applies there")
+    if args.execute != "native" and args.execute not in args.replacements:
+        parser.error("--execute must be native or one of --replacements")
+    replacements = tuple(name for name in REPLACEMENTS if name in args.replacements)
 
     if args.arm == "id":
         originals = [task for task, _ in e7.original_tasks()]
@@ -191,12 +221,13 @@ def main():
     else:
         task_of = identify_benchmark(LiberoPlusEvalConfig(task_suite_name="libero_10"))[0].get_task
     adapter = load_adapter(args.checkpoint, args.dataset_stats)
-    policy = ValidityPolicy(adapter, task_of, execute=args.execute, base_seed=args.seed,
+    policy = ValidityPolicy(adapter, task_of, replacements=replacements, execute=args.execute, base_seed=args.seed,
                             resolution=e7.PROTOCOL["camera_resolution"], executed_steps=e7.PROTOCOL["replan_steps"])
     metadata = {"experiment": "E7 Fast-WAM intervention validity", "arm": args.arm, "execute": args.execute,
                 "condition": "idm", "fastwam_task": TASK, "checkpoint": str(args.checkpoint),
                 "checkpoint_sha256": file_hash(args.checkpoint), "dataset_stats_sha256": file_hash(args.dataset_stats),
-                "frame_steps": FRAME_STEPS, "id_states": args.id_states if args.arm == "id" else None}
+                "frame_steps": FRAME_STEPS, "id_states": args.id_states if args.arm == "id" else None,
+                "replacements": replacements, "fit": FIT if "imagined" in replacements else None}
     output_dir = args.output_dir / args.arm / args.execute
     recorder = RescueRecorder(output_dir / "rollouts", args.seed, policy)
     for module in (e7, plus_runner):

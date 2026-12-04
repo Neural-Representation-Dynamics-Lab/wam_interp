@@ -715,12 +715,15 @@ def test_collect_captures_real_futures_from_the_exact_state(monkeypatch, tmp_pat
     with np.load(tmp_path / "rescue_ok" / "rescue" / f"{obs_id}__d6.npz") as z:
         assert all(bool(z[f"{a}__success"]) and int(z[f"{a}__steps"]) == 1 for a in sweep.RESCUE_ARMS)
     monkeypatch.setattr(Env, "check_success", lambda self: False)
-    args.experiment, args.obj_shifts = ["objy"], [0.0, 6.0]           # render-only object offset in the native chunk
+    # render-only object offset in the native chunk; 20 cm because the fixture's bowl rests inside the table box (hidden)
+    # and shows only once moved past the table edge (y 0.2 -> 0.4)
+    args.experiment, args.obj_shifts = ["objy"], [0.0, 20.0]
     _, oy, _ = sweep.collect(args, adapter, r, tmp_path / "objy", capture=True)
-    zero, six = oy[(obs_id, "scripted:objy_0")], oy[(obs_id, "scripted:objy_6")]
-    assert np.array_equal(zero["eef"], six["eef"]) and np.array_equal(zero["commands"], six["commands"])
-    assert np.array_equal(zero["frames"][0], six["frames"][0]) and not np.array_equal(zero["frames"][1:], six["frames"][1:])
-    assert np.allclose(six["object"], [0, 0.06, 0]) and zero["frames"].shape == six["frames"].shape
+    zero, moved = oy[(obs_id, "scripted:objy_0")], oy[(obs_id, "scripted:objy_20")]
+    assert np.array_equal(zero["eef"], moved["eef"]) and np.array_equal(zero["commands"], moved["commands"])
+    assert np.array_equal(zero["frames"][0], moved["frames"][0])
+    assert not np.array_equal(zero["frames"][1:], moved["frames"][1:])
+    assert np.allclose(moved["object"], [0, 0.2, 0]) and zero["frames"].shape == moved["frames"].shape
     args.experiment = ["tk"]                                          # telekinesis: only the bowl moves
     _, tk, _ = sweep.collect(args, adapter, r, tmp_path / "tk", capture=True)
     still, pz = tk[(obs_id, "scripted:tk_still")], tk[(obs_id, "scripted:tk_pz")]

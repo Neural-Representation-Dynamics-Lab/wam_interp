@@ -108,6 +108,40 @@ def add_camera_hybrids(futures: dict, obs_id: str, adapter, args) -> None:
                 **moving, "frames": camera_hybrid(adapter, moving["frames"], still, cam)}
 
 
+def add_body_hybrids(futures: dict, obs_id: str, adapter, args, render) -> None:
+    """scripted:<still | motion@agent>~<edit>: ``render(name, edit) -> (frames, eef)`` with the edit's robot parts
+    hidden, used in the agentview only (wrist view from the unedited still render, so the wrist shows no motion)."""
+    still = futures[(obs_id, "scripted:still")]["frames"]
+    for name in ["still", *[f"{d}_v{v:g}" for d in SPEED_DIRS for v in args.speeds]]:
+        plain = futures[(obs_id, f"scripted:{name}")]
+        for edit in args.body_edits:
+            frames, eef = render(name, edit)
+            futures[(obs_id, f"scripted:{name if name == 'still' else name + '@agent'}~{edit}")] = {
+                **plain, "frames": camera_hybrid(adapter, frames, still, "agent"),
+                "physics_identical": bool(np.array_equal(eef, plain["eef"]))}
+
+
+def body_pixels(env, edit: str, resolution: int) -> tuple[int, int]:
+    """Agentview pixels showing the edit's geoms in the current state: (unedited, edited); segmentation render."""
+    import mujoco
+
+    from wam_interp.evaluations.LIBERO import appearance
+
+    sim = env.env.sim
+    ids = appearance.hidden_geoms(sim.model._model, edit)
+
+    def count():
+        seg = sim.render(resolution, resolution, camera_name="agentview", segmentation=True)   # [H, W, 2] (type, id)
+        return int((np.isin(seg[..., 1], ids) & (seg[..., 0] == mujoco.mjtObj.mjOBJ_GEOM)).sum())
+
+    before = count()
+    undo = appearance.apply(sim.model._model, edit)
+    try:
+        return before, count()
+    finally:
+        undo()
+
+
 FIGHT = ("py", "ny")   # --camera-fight: the agentview shows one of these motions, the wrist view the other
 PSHIFT_FUTURES = ("jump_0", "jump_py12", "jump_ny12")   # "pshift": futures read under shifted proprio
 LAYER_FUTURES = ("jump_0", "jump_py12", "jump_ny12", "jump_py18", "jump_ny18")   # "layer": jump_0 is the base
@@ -263,6 +297,9 @@ def parse_args(argv=None):
                    help="pshift: sideways shifts (cm) of the end-effector position in the proprio input")
     p.add_argument("--camera-fight", action="store_true",
                    help="speed: also inject sideways motions whose agentview and wrist view move in opposite directions")
+    p.add_argument("--body-edits", nargs="*", default=[], choices=sorted(k for k, v in EDITS.items() if v[0] == "hide"),
+                   help="speed + --camera-split: also inject the still and agentview-only renders with these robot "
+                        "parts hidden in the agentview")
     p.add_argument("--drive-replans", type=int, default=6,
                    help="drive: closed-loop replans with a scripted future rendered from the current state each time")
     p.add_argument("--obj-shifts", type=float, nargs="+", default=[-6.0, -3.0, 0.0, 3.0, 6.0],
@@ -512,6 +549,17 @@ def collect(args, adapter, runner, out_dir: Path, capture: bool):
                         add_camera_hybrids(futures, obs_id, adapter, args)
                     if "speed" in args.experiment and args.camera_fight:
                         add_camera_fight(futures, obs_id, adapter, args)
+                    if "speed" in args.experiment and args.body_edits:
+                        def hidden(name, edit):
+                            frames, _, eef, _ = execute(scripts[name], edit)
+                            return frames, eef
+
+                        add_body_hybrids(futures, obs_id, adapter, args, hidden)
+                        restore_state(env, snap)
+                        futures[(obs_id, "body_pixels")] = {e: body_pixels(env, e, args.camera_resolution)
+                                                            for e in args.body_edits}
+                        print(f"body {obs_id}: agentview pixels (unedited, edited) "
+                              f"{json.dumps(futures[(obs_id, 'body_pixels')])}", flush=True)
 
                     def telekinesis(direction):
                         """Arm still (zero-motion commands, gripper open); the black bowl's free joint is set along
@@ -741,6 +789,11 @@ def smoke_inputs(args, adapter, runner):
             add_camera_hybrids(futures, obs_id, adapter, args)
         if args.camera_fight:
             add_camera_fight(futures, obs_id, adapter, args)
+        if args.body_edits:
+            add_body_hybrids(futures, obs_id, adapter, args, lambda n, e: (
+                rng.integers(0, 256, futures[(obs_id, f"scripted:{n}")]["frames"].shape, dtype=np.uint8),
+                futures[(obs_id, f"scripted:{n}")]["eef"]))
+            futures[(obs_id, "body_pixels")] = {e: (1, 0) for e in args.body_edits}
     return observations, futures, instructions
 
 
@@ -753,6 +806,8 @@ def main(argv=None):
         args.retime_layers = ["all", "4"]
         args.avg_ns = [1, 2]
     experiments = set(args.experiment)
+    if args.body_edits and not ("speed" in experiments and args.camera_split):
+        raise SystemExit("--body-edits needs --experiment speed and --camera-split (still and agentview-only renders)")
     n_obs = len(args.suites) * len(args.task_ids) * len(args.unit_init_states)
     n_donors = len(args.donor_offsets)
     per = {"future": 10 + 7 * n_donors + (n_donors + 2) * len(args.sigmas) + len(args.depths) * (1 + 2 * n_donors)
@@ -764,7 +819,8 @@ def main(argv=None):
            "drive": (1 + len(DRIVE)) * args.drive_replans, "grip": 1 + (len(args.grip_at) + n_donors) * len(args.sigmas),
            "text": 1 + len(OOD_TEXTS), "tk": 1 + (1 + len(TELEKINESIS) + n_donors) * len(args.sigmas),
            "speed": 1 + ((1 + 2 * args.camera_split) * len(SPEED_DIRS) * len(args.speeds) + args.camera_split
-                         + 3 * args.camera_fight * len(args.speeds) + n_donors) * len(args.sigmas),
+                         + 3 * args.camera_fight * len(args.speeds)
+                         + len(args.body_edits) * (1 + len(SPEED_DIRS) * len(args.speeds)) + n_donors) * len(args.sigmas),
            "jump": 1 + (1 + len(args.jump_dirs) * len(args.jump_steps) + n_donors) * len(args.sigmas),
            "pshift": 1 + (1 + len(PSHIFT_FUTURES)) * (1 + 2 * len(args.pshift_cm)),
            "present": 1 + 4 * (2 + len(args.jump_dirs) * len(args.jump_steps)
@@ -948,7 +1004,9 @@ def main(argv=None):
                 ([*jump_scripts(args)] if "jump" in experiments else []) + \
                 ([*late_scripts(args.action_horizon)] if "late" in experiments else []) + \
                 ([f"rot_{a}_v{v:g}" for a in ROT_AXES for v in args.rot_speeds] if "rot" in experiments else []) + \
-                ([f"objy_{d:g}" for d in args.obj_shifts] if "objy" in experiments else [])
+                ([f"objy_{d:g}" for d in args.obj_shifts] if "objy" in experiments else []) + \
+                ([f"{n}~{e}" for e in args.body_edits for n in
+                  ["still", *[f"{d}_v{v:g}@agent" for d in SPEED_DIRS for v in args.speeds]]] if "speed" in experiments else [])
             scripted = {n: {"latents": runner.encode_frames(futures[(obs_id, f"scripted:{n}")]["frames"]),
                             **{k: futures[(obs_id, f"scripted:{n}")][k] for k in ("commands", "object", "eef", "jump", "quat")
                                if k in futures[(obs_id, f"scripted:{n}")]}} for n in names}
@@ -962,6 +1020,11 @@ def main(argv=None):
                                            sigmas=tuple(args.sigmas), decode=decode, prefix_steps=args.prefix_steps)
                 result.checks["real_future_reproduces_observation"] = all(
                     futures[(obs_id, p)]["reproduces_observation"] for p in real)
+                for e in args.body_edits:
+                    before, after = futures[(obs_id, "body_pixels")][e]
+                    result.checks[f"body_hidden/{e}"] = before > 0 and after == 0
+                    result.checks[f"body_physics_identical/{e}"] = all(
+                        futures[(obs_id, f"scripted:{n}")]["physics_identical"] for n in names if n.endswith(f"~{e}"))
                 save(unit["unit_id"], "scripted", result, t0, calls0)
         if "pshift" in experiments:
             if args.capture_seed in args.action_seeds:

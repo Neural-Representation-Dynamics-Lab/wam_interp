@@ -844,6 +844,11 @@ def test_appearance_edits_change_the_render_only():
     <geom type="box" pos="-2 0 1" size=".01 3 1" material="walls_mat" contype="0" conaffinity="0"/>
     <geom type="box" pos="0 0 .4" size=".4 .4 .4" material="table_texture"/>
     <body pos="0 0 1.2"><freejoint/><geom type="box" size=".05 .05 .05"/></body>
+    <body name="robot0_link1" pos="0 -.25 1"><joint type="hinge" axis="1 0 0"/>
+      <geom type="box" size=".1 .1 .1" material="walls_mat" group="1" contype="0" conaffinity="0"/>
+      <geom type="box" size=".1 .1 .1" rgba="0 .5 0 0" group="0"/>
+      <body name="gripper0_hand" pos="0 .5 0"><geom type="box" size=".08 .08 .08" rgba=".2 .2 .9 1" group="1"/></body>
+    </body>
     <camera name="c" pos="1.6 0 1.6" xyaxes="0 1 0 -.6 0 .8"/></worldbody></mujoco>"""
     m, fresh = mujoco.MjModel.from_xml_string(xml), mujoco.MjModel.from_xml_string(xml)
     d, d2 = mujoco.MjData(m), mujoco.MjData(fresh)
@@ -854,10 +859,22 @@ def test_appearance_edits_change_the_render_only():
         renderer.update_scene(d, camera="c")
         return renderer.render().astype(np.int16)
 
-    base = shot()
+    def seen():
+        """Geom ids drawn by camera c."""
+        mujoco.mj_forward(m, d)
+        renderer.enable_segmentation_rendering()
+        renderer.update_scene(d, camera="c")
+        seg = renderer.render()                                    # [H, W, 2] (object id, object type)
+        renderer.disable_segmentation_rendering()
+        return set(seg[..., 0][seg[..., 1] == mujoco.mjtObj.mjOBJ_GEOM].tolist())
+
+    base, drawn = shot(), seen()
     for name in appearance.EDITS:
         undo = appearance.apply(m, name)
         assert np.abs(shot() - base).mean() > 1.0, name
+        if appearance.EDITS[name][0] == "hide":
+            hidden = set(appearance.hidden_geoms(m, name).tolist())
+            assert hidden & drawn and not hidden & seen(), name      # drawn before, not after
         for _ in range(30):
             mujoco.mj_step(m, d)
             mujoco.mj_step(fresh, d2)
@@ -868,3 +885,25 @@ def test_appearance_edits_change_the_render_only():
         assert np.abs(shot() - base).mean() < 0.05, name            # undo restores it (EGL repeats differ by ~0.001)
     with pytest.raises(KeyError):
         appearance._material(m, "no_such_material")
+
+
+def test_body_edits_on_tiny_model(tmp_path):
+    """--body-edits: still and agentview-only renders with robot parts hidden are injected next to the plain ones;
+    the edited agentview changes the chunk, the wrist half and the targets are the plain still render's / motion's."""
+    sys.path.insert(0, str(ROOT / "scripts" / "experiments"))
+    import fasterwam_future_sweep as sweep
+
+    with pytest.raises(SystemExit):
+        sweep.main(["--smoke-test", "--experiment", "speed", "--body-edits", "hide_links", "--output", str(tmp_path)])
+    sweep.main(["--smoke-test", "--experiment", "speed", "--camera-split", "--body-edits", "hide_links", "hide_gripper",
+                "--action-seeds", "1", "--sigmas", "1", "0.5", "--output", str(tmp_path)])
+    summary = json.loads((tmp_path / "summary.json").read_text())
+    assert summary["checks_failed"] == {}
+    checks = json.loads((tmp_path / "checks.json").read_text())
+    assert all({"body_hidden/hide_links", "body_physics_identical/hide_gripper"} <= set(c) for c in checks.values())
+    with np.load(next((tmp_path / "arrays").glob("*__scripted.npz"))) as z:
+        assert {"scripted__still~hide_links__s0.5", "scripted__py_v0.45@agent~hide_gripper__s0.5"} <= set(z.files)
+        assert not np.array_equal(z["scripted__py_v0.1@agent~hide_links__s0.5"], z["scripted__py_v0.1@agent__s0.5"])
+        assert np.array_equal(z["scripted__py_v0.1@agent~hide_links__s1"], z["base"])
+        assert np.array_equal(z["target__scripted__py_v0.1@agent~hide_links"], z["target__scripted__py_v0.1"])
+

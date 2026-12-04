@@ -398,6 +398,14 @@ class FutureRunner:
                             first_frame_tokens=tokens_per_frame, num_heads=self.num_heads, layers=layers)
 
 
+def rgb_to_image(rgb: np.ndarray, like):
+    """uint8 [H, W, 3] model-layout frame -> model image in [-1, 1] with ``like``'s shape, device and dtype."""
+    import torch
+
+    image = torch.as_tensor(np.ascontiguousarray(rgb)).permute(2, 0, 1)            # [3, H, W]
+    return (image.to(device=like.device, dtype=like.dtype) * (2.0 / 255.0) - 1.0).reshape(like.shape)
+
+
 @contextmanager
 def _null():
     yield

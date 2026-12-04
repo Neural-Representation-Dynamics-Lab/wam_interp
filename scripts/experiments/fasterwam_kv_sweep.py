@@ -74,7 +74,7 @@ def parse_args(argv=None):
                         "[=><after>][#<trials>]; "
                         "intervention = none | joint | knockout:<region>[@L<l>] | meanablate:<region> | "
                         "swap:L<layer|all>/<k|v|kv>/<region>@<seed|xobs|task|clean>[:alpha] | denoise:<k> | "
-                        "avgseed:<n> | stale:<n> | scale:<region>/<k|v>/<factor>. "
+                        "avgseed:<n> | stale:<n> | eyes:<frozen|delayed|dream> | scale:<region>/<k|v>/<factor>. "
                         "'{shift}' is replaced by each calibrated shift")
     p.add_argument("--closed-loop-max-steps", type=int, default=None)
     p.add_argument("--closed-loop-first-trial", type=int, default=0,
@@ -342,6 +342,8 @@ def parse_closed_loop_condition(text: str, condition_layers):
     elif kind == "scale":
         region, component, factor = rest.split("/")
         kwargs["scale"] = (region, component, float(factor))
+    elif kind == "eyes":
+        kwargs["future_control"] = {"eyes": rest}
     elif kind in FUTURE_CONTROL:
         kwargs["future_control"] = {FUTURE_CONTROL[kind]: int(rest)}
     else:
@@ -376,6 +378,11 @@ def build_closed_loop_adapter(text: str, adapter, runner, *, cond_layers, instru
         kwargs["recipient_prompt"] = instructions[suite_name][recipient_task]
     joint = kwargs.pop("joint", False)
     future = kwargs.pop("future_control", None)
+    if future is not None and "eyes" in future:
+        stride, rem = divmod(args.action_horizon, args.num_video_frames - 1)
+        if rem or args.prefix_steps % stride or args.prefix_steps > args.action_horizon:
+            raise SystemExit("eyes: needs --prefix-steps on the video frame grid and at most --action-horizon")
+        future = {**future, "eyes_frame": args.prefix_steps // stride}
     if future is not None:
         wrapped = FutureControlAdapter(adapter, runner, recipient_prompt=kwargs.get("recipient_prompt"),
                                        observation_shift=kwargs.get("observation_shift"), **future)
@@ -410,7 +417,8 @@ def attach_recorder(args, wrapped, switch, adapter, runner, out_dir: Path, swap_
     from wam_interp.experiments.traj import TrajRecorder
 
     native = isinstance(wrapped, FutureControlAdapter) and switch is None \
-        and wrapped.recipient_prompt is None and (wrapped.denoise_steps, wrapped.average_n, wrapped.stale_every) == (0, 1, 1)
+        and wrapped.recipient_prompt is None and (wrapped.denoise_steps, wrapped.average_n, wrapped.stale_every) == (0, 1, 1) \
+        and wrapped.eyes == "camera"
     if not native:
         raise SystemExit("--record needs the native condition 'denoise:0' (optionally '|shift=<kind>:<sev>')")
     stride, rem = divmod(args.action_horizon, args.num_video_frames - 1)

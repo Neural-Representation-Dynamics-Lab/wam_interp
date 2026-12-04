@@ -286,6 +286,44 @@ def test_future_control_adapter_defaults_and_staleness(tiny, runner):
     assert torch.equal(avg.predict_action(request(a)).actions, expected)
 
 
+def test_future_control_adapter_eyes(tiny, runner):
+    from dataclasses import replace
+
+    from wam_interp.experiments.fasterwam_future import rgb_to_image
+
+    base, a, b, c = Base(tiny), obs(0), obs(1), obs(2)
+    with pytest.raises(ValueError):
+        FutureControlAdapter(base, runner, eyes="dream")                       # needs eyes_frame
+    with pytest.raises(ValueError):
+        FutureControlAdapter(base, runner, eyes="frozen", stale_every=2)
+    frozen = FutureControlAdapter(base, runner, eyes="frozen")
+    frozen.begin_episode(None)
+    first = frozen.predict_action(request(frozen.prepare_observation(a), 0))
+    assert torch.equal(first.actions, native(tiny, a, 0)) and first.metadata["eye_gap"] is None
+    second = frozen.predict_action(request(frozen.prepare_observation(b), 1))
+    assert torch.equal(second.actions, native(tiny, replace(b, image=a.image), 1))
+    assert second.metadata["eye_gap"]["all"] == pytest.approx(float((a.image - b.image).abs().mean()) * 127.5, rel=1e-5)
+    delayed = FutureControlAdapter(base, runner, eyes="delayed")
+    delayed.begin_episode(None)
+    delayed.predict_action(request(delayed.prepare_observation(a), 0))
+    second = delayed.predict_action(request(delayed.prepare_observation(b), 1))
+    assert torch.equal(second.actions, native(tiny, replace(b, image=a.image), 1))
+    third = delayed.predict_action(request(delayed.prepare_observation(c), 2))
+    assert torch.equal(third.actions, native(tiny, replace(c, image=b.image), 2))   # one replan old, not the first image
+    assert third.metadata["eye_gap"]["all"] == pytest.approx(float((b.image - c.image).abs().mean()) * 127.5, rel=1e-5)
+    dream = FutureControlAdapter(base, runner, eyes="dream", eyes_frame=2)
+    dream.begin_episode(None)
+    dream.predict_action(request(dream.prepare_observation(a), 0))
+    seen = rgb_to_image(runner.decode(runner.generate_video(a, seed=0))[2], a.image)
+    second = dream.predict_action(request(dream.prepare_observation(b), 1))
+    assert torch.equal(second.actions, native(tiny, replace(b, image=seen), 1)) and not torch.equal(seen, b.image)
+    chained = rgb_to_image(runner.decode(runner.generate_video(replace(b, image=seen), seed=1))[2], a.image)
+    third = dream.predict_action(request(dream.prepare_observation(c), 2))
+    assert torch.equal(third.actions, native(tiny, replace(c, image=chained), 2))    # dreams chain: eyes stay closed
+    dream.begin_episode(None)
+    assert torch.equal(dream.prepare_observation(c).image, c.image)               # a new episode opens the eyes
+
+
 def test_switching_adapter_switches_after_steps(tiny):
     base = Base(tiny)
     first, second = ClosedLoopKVAdapter(base), ClosedLoopKVAdapter(base, recipient_prompt="other")
@@ -342,6 +380,7 @@ def test_closed_loop_condition_grammar():
     parsed = kv.parse_closed_loop_condition("swap:Lall/kv/future@clean|shift=noise:4", COND)
     assert parsed["donor"] == "clean" and parsed["observation_shift"] == ("noise", 4)
     assert kv.parse_closed_loop_condition("stale:3", COND)["future_control"] == {"stale_every": 3}
+    assert kv.parse_closed_loop_condition("eyes:dream", COND) == {"future_control": {"eyes": "dream"}}
     assert kv.parse_closed_loop_condition("avgseed:4|prompt=2", COND) == {
         "future_control": {"average_n": 4}, "recipient_task": 2}
     assert kv.parse_closed_loop_condition("joint", COND) == {"joint": True}
@@ -464,7 +503,7 @@ def test_closed_loop_conditions_end_to_end_with_fake_simulator(monkeypatch, tmp_
     monkeypatch.setattr(kv, "suite_instructions", lambda suites: {s: [t.language for t in tasks] for s in suites})
 
     conditions = ["none#1", "joint", "none|prompt={told}", "swap:Lall/kv/future@task|prompt={told}",
-                  "swap:Lall/kv/future@task{told}:0.5", "swap:L4/kv/future@clean|shift={shift}", "stale:2", "avgseed:2|prompt=2", "denoise:1",
+                  "swap:Lall/kv/future@task{told}:0.5", "swap:L4/kv/future@clean|shift={shift}", "stale:2", "avgseed:2|prompt=2", "denoise:1", "eyes:dream", "eyes:frozen", "eyes:delayed",
                   "switch@4:none|prompt={told}=>swap:Lall/kv/future@task|prompt={told}#2",
                   "knockout:future@L4"]
     args = kv.parse_args(["--smoke-test", "--experiment", "none", "--suites", "libero_goal", "--task-ids", "0",
@@ -484,6 +523,10 @@ def test_closed_loop_conditions_end_to_end_with_fake_simulator(monkeypatch, tmp_
     switch = json.loads(Path(summaries[-2]["result_path"]).read_text())
     phases = [m["switch"]["phase"] for t in switch["tasks"] for e in t["trials"] for m in e["inference_metadata"]]
     assert phases[0] == "before" and phases[-1] == "after"
+    for eyes in ("eyes:dream", "eyes:frozen", "eyes:delayed"):
+        run = json.loads(Path(next(s["result_path"] for s in summaries if s["condition"] == eyes)).read_text())
+        gaps = [m["eye_gap"] for t in run["tasks"] for e in t["trials"] for m in e["inference_metadata"]]
+        assert gaps[0] is None and len(gaps) == 3 and all(g["all"] > 0 for g in gaps[1:])
 
 
 def test_empty_prompt_reaches_both_experts(runner):

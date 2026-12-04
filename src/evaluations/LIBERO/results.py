@@ -17,6 +17,9 @@ class EpisodeResult:
     inference_calls: int
     total_reward: float
     inference_metadata: list[dict[str, Any]] = field(default_factory=list)
+    rival_task: int | None = None                              # rival task whose goal ended the episode
+    rival_true_at_start: list[int] = field(default_factory=list)   # rival goals already met after warmup (unscored)
+    object_shift: dict[str, Any] | None = None                 # shift_object record (config.object_shift set)
 
 
 @dataclass
@@ -100,6 +103,7 @@ class LiberoEvaluationResult:
                             "inference_calls": trial.inference_calls,
                             "total_reward": trial.total_reward,
                             "inference_metadata": trial.inference_metadata,
+                            "object_shift": trial.object_shift,
                         }
                         for trial in task.episodes
                     ],

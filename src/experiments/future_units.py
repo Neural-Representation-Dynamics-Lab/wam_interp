@@ -12,13 +12,14 @@ Every row is measured against the unit's own unmodified chunk unless it names a
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Callable, Sequence
 
 import numpy as np
+from einops import reduce, repeat
 
 from wam_interp.experiments.action_metrics import action_deviation, decoded_deviation, steering
-from wam_interp.experiments.fasterwam_future import RETIME, FutureRunner, VideoSource, motion_stats
+from wam_interp.experiments.fasterwam_future import RETIME, FutureRunner, VideoSource, motion_stats, rgb_to_image
 from wam_interp.models.fasterwam.kv_cache import (
     KVIntervention, caches_equal, grid_width, interpolate_cache, knockout_masks, region_token_mask, scale_cache)
 
@@ -598,6 +599,131 @@ def run_headko_unit(runner: FutureRunner, prepared, *, unit: dict, seed: int, sc
             actions = runner.run(prepared, seed=seed, cache_override=c).actions
             rows.add("headko", f"{name}/{tag}", actions)
             out.arrays[f"{name}/{tag}"] = np.asarray(decode(actions), np.float32)
+    return out
+
+
+# ---------------------------------------------------------------- steering vectors and superposition
+
+
+def future_v_delta(moving: list, still: list, tpf: int) -> dict:
+    """Frame-pooled future V difference: layer -> [F, C] float32 CPU, the mean over each future latent frame's
+    tokens of V(moving) - V(still)."""
+    out = {}
+    for layer, (m, s) in enumerate(zip(moving, still)):
+        if m is None:
+            continue
+        d = m["v"][0, tpf:].float() - s["v"][0, tpf:].float()                   # [F*N, C]
+        out[layer] = reduce(d, "(f n) c -> f c", "mean", n=tpf).cpu()           # [F, C]
+    return out
+
+
+def add_future_v(cache: list, delta: dict, alpha: float, tpf: int) -> list:
+    """New cache: ``alpha * delta[layer][f]`` added to V of every token of future latent frame f (K unchanged)."""
+    out = []
+    for layer, entry in enumerate(cache):
+        if entry is None:
+            out.append(entry)
+            continue
+        v = entry["v"]                                                          # [1, S, C]
+        d = repeat(delta[layer].to(v.device), "f c -> 1 (f n) c", n=tpf)       # [1, F*N, C]
+        new = v.clone()
+        new[:, tpf:] = (v[:, tpf:].float() + float(alpha) * d).to(v.dtype)
+        out.append({**entry, "v": new})
+    return out
+
+
+def run_steer_unit(runner: FutureRunner, prepared, *, unit: dict, seed: int, scripted: dict, still_name: str,
+                   deltas: dict, alphas: Sequence[float], sigma: float, decode: Callable, prefix_steps: int) -> UnitOut:
+    """Does a pooled motion vector in future V, with no picture, move the arm? ``scripted[name]["latents"]`` are the
+    still render and the motion renders of this scene, injected at ``sigma``. ``deltas[source][name]`` are
+    frame-pooled V differences (future_v_delta) from elsewhere; ``own`` (this scene's) is added here. Each is added
+    to the still render's cache at every alpha (``<name>/<source>/a<alpha>``) and to the native cache
+    (``<name>/<source>/native_a<alpha>``, alpha +-1). Ceilings: the render (``<name>/direct``) and its future V alone
+    (``<name>/v_swap``). Decoded commands."""
+    out = UnitOut()
+    base = runner.run(prepared, seed=seed)
+    rows = Rows(unit, base.actions, decode, prefix_steps, out)
+    out.arrays["base"] = np.asarray(decode(base.actions), np.float32)
+    cond, tpf = runner.condition_layers, base.tokens_per_frame
+    caches = {n: runner.video(prepared, VideoSource(future_x0=r["latents"][:, :, 1:], sigma=float(sigma)),
+                              action_seed=seed)["cache"] for n, r in scripted.items()}
+    still, native = caches[still_name], runner.video(prepared, VideoSource(), action_seed=seed)["cache"]
+    moving = [n for n in caches if n != still_name]
+
+    def act(tag, cache):
+        actions = runner.run(prepared, seed=seed, cache_override=cache).actions
+        rows.add("steer", tag, actions)
+        out.arrays[tag] = np.asarray(decode(actions), np.float32)
+
+    act(f"{still_name}/direct", still)
+    for n in moving:
+        act(f"{n}/direct", caches[n])
+        act(f"{n}/v_swap", _swap(still, caches[n], cond, "future", tpf, component="v"))
+    sources = {"own": {n: future_v_delta(caches[n], still, tpf) for n in moving}} | deltas
+    for src, by_name in sources.items():
+        for n, delta in by_name.items():
+            for a in alphas:
+                act(f"{n}/{src}/a{a:g}", add_future_v(still, delta, a, tpf))
+            for a in (-1.0, 1.0):
+                act(f"{n}/{src}/native_a{a:g}", add_future_v(native, delta, a, tpf))
+    zero = runner.run(prepared, seed=seed, cache_override=add_future_v(still, sources["own"][moving[0]], 0.0, tpf))
+    out.checks["alpha0_is_still"] = bool(np.array_equal(np.asarray(decode(zero.actions), np.float32),
+                                                        out.arrays[f"{still_name}/direct"]))
+    out.arrays |= {f"delta_norm/{n}": np.asarray([[float(d.norm()) for d in delta.values()]], np.float32)
+                   for n, delta in sources["own"].items()}
+    return out
+
+
+def run_mix_unit(runner: FutureRunner, prepared, *, unit: dict, seed: int, scripted: dict, ends: tuple[str, str],
+                 alphas: Sequence[float], sigma: float, decode: Callable, prefix_steps: int) -> UnitOut:
+    """Do imagined motions add like vectors in K/V? The future K/V (``kv``) or V only (``v``) of render ``ends[0]``
+    are interpolated toward render ``ends[1]`` by alpha at every read layer (``<comp>/a<alpha>``); every render in
+    ``scripted`` (e.g. one whose commands are the two motions' midpoint) is also read as usual (``<name>/direct``)."""
+    out = UnitOut()
+    base = runner.run(prepared, seed=seed)
+    rows = Rows(unit, base.actions, decode, prefix_steps, out)
+    out.arrays["base"] = np.asarray(decode(base.actions), np.float32)
+    cond, tpf = runner.condition_layers, base.tokens_per_frame
+    caches = {n: runner.video(prepared, VideoSource(future_x0=r["latents"][:, :, 1:], sigma=float(sigma)),
+                              action_seed=seed)["cache"] for n, r in scripted.items()}
+
+    def act(tag, cache):
+        actions = runner.run(prepared, seed=seed, cache_override=cache).actions
+        rows.add("mix", tag, actions)
+        out.arrays[tag] = np.asarray(decode(actions), np.float32)
+
+    for n, cache in caches.items():
+        act(f"{n}/direct", cache)
+    a, b = ends
+    for comp in ("kv", "v"):
+        for alpha in alphas:
+            act(f"{comp}/a{alpha:g}", interpolate_cache(caches[a], caches[b], KVIntervention(cond, comp, alpha, "future"),
+                                                        first_frame_tokens=tpf))
+    out.checks["alpha0_is_first_end"] = bool(np.array_equal(out.arrays["kv/a0"], out.arrays[f"{a}/direct"]))
+    return out
+
+
+def run_dream_unit(runner: FutureRunner, prepared, *, unit: dict, seed: int, images: dict, decode: Callable,
+                   prefix_steps: int) -> UnitOut:
+    """Eyes closed: the chunk planned at a later real state (``prepared``: its image and proprio) with the present
+    image replaced by each uint8 [H, W, 3] model-layout image in ``images`` (``dream/<name>``), proprio kept.
+    ``images["present"]`` is the real image itself (checked: same tensor, same chunk as ``base``)."""
+    import torch
+
+    out = UnitOut()
+    base = runner.run(prepared, seed=seed)
+    rows = Rows(unit, base.actions, decode, prefix_steps, out)
+    out.arrays["base"] = np.asarray(decode(base.actions), np.float32)
+    like, present = prepared.image, images["present"].astype(np.int16)
+    for name, rgb in images.items():
+        image = rgb_to_image(rgb, like)
+        if name == "present":
+            out.checks["present_image_roundtrip"] = bool(torch.equal(image, like))
+        actions = runner.run(replace(prepared, image=image), seed=seed).actions
+        rows.add("dream", name, actions)
+        out.arrays[f"dream/{name}"] = np.asarray(decode(actions), np.float32)
+        out.arrays[f"pixdiff/{name}"] = np.float32(np.abs(rgb.astype(np.int16) - present).mean())
+    out.checks["present_matches_base"] = bool(np.array_equal(out.arrays["dream/present"], out.arrays["base"]))
     return out
 
 

@@ -10,6 +10,11 @@ and seed, is then run with replacements:
 - imagined: for each decoded frame of the generated future, the state whose render matches it is searched from
   the states the render condition reaches (e7_scene_fit.py), and those states are rendered as in render. The
   future shows what the model imagined, as far as poses in the simulator can show it.
+- matched: the trajectory of render, with its frames made as the training frames were (e7_training_frames.py):
+  the live state and the 32 states after it are rendered at 512 x 512 in a third copy of the scene, written as a
+  video, decoded and resized as in training. Frame zero stays the current observation.
+- uncompressed: matched without the video, so only the rendering size and the resize differ from render.
+Neither is defined for sensor-noise variants, whose corruption belongs to the 256 x 256 camera image.
 --replacements picks which of them run (roundtrip and render by default) and --execute the chunk the episode
 executes. With native the episode is the normal run and the replacements are measured open loop; the rendered
 frames at steps 4 and 8 can then be compared with the observations the live episode reaches, which the next call
@@ -18,7 +23,8 @@ records.
 Per call and replacement the script records the action difference from the native chunk, per-channel mean and
 standard deviation of the future latents and their distance from the generated ones, the frame error against the
 decoded native future, the VAE reconstruction error of the clip, and the differences between consecutive frames;
-for imagined also the search per frame and how far the states found are from those the render condition reaches.
+for imagined also the search per frame and how far the states found are from those the render condition reaches,
+for matched and uncompressed the frame error against render and of the video itself.
 Episodes are the ten original libero_10 tasks with five initial states (--arm id) or LIBERO-Plus variants
 (--arm ood --task-ids); actions and states are saved as in e7_fastwam_normal.py.
 
@@ -36,8 +42,9 @@ import torch
 import e7_future_ablation as e7
 import wam_interp.evaluations.LIBERO_PLUS.runner as plus_runner
 from e7_fastwam_normal import TASK, load_adapter
-from e7_fastwam_rescue import FRAME_STEPS, RescueRecorder, SceneCopy, decode, encode, live_frame
+from e7_fastwam_rescue import FRAME_STEPS, RescueRecorder, SceneCopy, decode, encode, live_frame, positions
 from e7_scene_fit import SceneFit, apart
+from e7_training_frames import PIPELINE, training_frames
 from wam_interp.evaluations._libero_rollout import _episode_seed, _to_numpy
 from wam_interp.evaluations.LIBERO import LiberoEvalConfig
 from wam_interp.evaluations.LIBERO_PLUS import LiberoPlusEvalConfig, evaluate_libero_plus
@@ -47,8 +54,12 @@ from wam_interp.experiments.futures import capture_future
 from wam_interp.experiments.simulator_video import paired_camera_clip
 
 CHECKED_STEPS = FRAME_STEPS[1:3]  # rendered frames the live episode reaches within the 10 executed steps
-REPLACEMENTS = ("roundtrip", "render", "imagined")
+TRAINING_PATH = ("matched", "uncompressed")  # replacements whose frames are made as the training frames were
+REPLACEMENTS = ("roundtrip", "render", "imagined", *TRAINING_PATH)
 FIT = {"evaluations": 20}  # Nelder-Mead evaluations per searched dimension
+# Mean uint8 difference allowed between the 512 x 512 copy's resized reset render and the observation. The right
+# scene stays under 1.6 in the study's episodes; the unperturbed scene of a texture or light variant is above 11.
+RESET_GAP = 3.0
 
 
 def frame_error(clip, reference):
@@ -68,10 +79,10 @@ def latent_stats(latents):
 
 
 class Episode:
-    """The scene copy of one episode, and the rendered frames the live episode should reach next."""
+    """The scene copies of one episode, and the rendered frames the live episode should reach next."""
 
-    def __init__(self, scene, fit):
-        self.scene, self.fit = scene, fit
+    def __init__(self, scene, fit, large):
+        self.scene, self.fit, self.large, self.reset_gap = scene, fit, large, None
         self.expected, self.steps, self.checked = None, 0, None
 
     def expect(self, frames):
@@ -106,24 +117,43 @@ class ValidityPolicy:
     def start(self, env, task_id, trial_index):
         self.finish()
         seeds = (_episode_seed(self.base_seed, task_id, 0), _episode_seed(self.base_seed, task_id, trial_index))
-        scene = SceneCopy(env, self.task_of(task_id), self.resolution, *seeds)
-        self.episode = Episode(scene, SceneFit(scene, **FIT) if "imagined" in self.replacements else None)
+        task = self.task_of(task_id)
+        scene, large = SceneCopy(env, task, self.resolution, *seeds), None
+        if set(TRAINING_PATH) & set(self.replacements):
+            if env.noise:
+                raise ValueError("matched and uncompressed are not defined for sensor-noise variants")
+            large = SceneCopy(env, task, PIPELINE["resolution"], *seeds)
+        self.episode = Episode(scene, SceneFit(scene, **FIT) if "imagined" in self.replacements else None, large)
 
     def check_reset(self, initial_state, observation):
-        """Give the scene copy the live reset's placement of the fixed bodies, which an environment reused across
-        initial states samples anew and keeps outside the simulator state, then require the copy to render the
-        reset state exactly as the live simulator did."""
-        scene = self.episode.scene
-        live, copy = scene.live.env.sim.model, scene.env.env.sim.model
-        copy.body_pos[:], copy.body_quat[:] = live.body_pos, live.body_quat
+        """Give the scene copies the live reset's placement of the fixed bodies, which an environment reused
+        across initial states samples anew and keeps outside the simulator state, then require the copy to render
+        the reset state exactly as the live simulator did. The 512 x 512 copy cannot be compared pixel by pixel:
+        it must place the arm and objects alike and its resized render must stay close to the observation."""
+        scene, large = self.episode.scene, self.episode.large
+        live = scene.live.env.sim.model
+        for copy in filter(None, (scene, large)):
+            model = copy.env.env.sim.model
+            model.body_pos[:], model.body_quat[:] = live.body_pos, live.body_quat
         (agentview, wrist), = scene.render([initial_state])
         if not (np.array_equal(agentview, observation.cameras["agentview"])
                 and np.array_equal(wrist, observation.cameras["wrist"])):
             raise RuntimeError("The scene copy renders the reset state differently")
+        if large is None:
+            return
+        if not np.array_equal(large.features(initial_state), positions(scene.live)):
+            raise RuntimeError("The 512 x 512 scene copy places the reset state differently")
+        (agentview, wrist), = large.render([initial_state])
+        frame = training_frames(agentview[None], wrist[None], video=False)[0]
+        gap = float(np.abs(frame.astype(np.int16) - live_frame(observation.cameras)).mean())
+        if gap > RESET_GAP:
+            raise RuntimeError(f"The 512 x 512 scene copy renders the reset state {gap:.2f} levels away")
+        self.episode.reset_gap = gap
 
     def finish(self):
         if self.episode is not None:
-            self.episode.scene.close()
+            for scene in filter(None, (self.episode.scene, self.episode.large)):
+                scene.close()
             self.episode = None
 
     def prepare_observation(self, observation):
@@ -150,6 +180,16 @@ class ValidityPolicy:
         record = {"search": searches, "apart_from_render": apart(scene, found, realized)}
         return self.clip(scene.render(found, noise_seed)), record
 
+    def training_clips(self, path, first):
+        """The matched and uncompressed clips: the live state and the 32 states in path are rendered at
+        512 x 512 and made into training frames, and first becomes frame zero."""
+        scene = self.episode.large
+        frames = scene.render(np.concatenate([scene.live.get_sim_state()[None], path]))
+        agentview, wrist = (np.stack(view) for view in zip(*frames))
+        future = list(FRAME_STEPS[1:])
+        return {name: np.concatenate([first, training_frames(agentview, wrist, video=name == "matched")[future]])
+                for name in TRAINING_PATH}
+
     def predict_action(self, request):
         episode, model = self.episode, self.adapter.model
         with capture_future(model) as own:
@@ -160,7 +200,8 @@ class ValidityPolicy:
         roundtrip = decoded.copy()
         roundtrip[0] = live_frame(self.observation.cameras)
         chunk = _to_numpy(self.adapter.postprocess_actions(normal.actions, environment="libero_plus")).reshape(-1, 7)
-        states = episode.scene.drive(lambda step, eef: chunk[step])
+        path = episode.scene.drive(lambda step, eef: chunk[step], keep=range(1, FRAME_STEPS[-1] + 1))
+        states = path[[step - 1 for step in FRAME_STEPS[1:]]]
         rendered = episode.scene.render(states, request.seed % 2**32)
         clips, extra = {"roundtrip": roundtrip, "render": self.clip(rendered)}, {}
         image = torch.as_tensor(clips["render"][0].copy(), device=model.device).permute(2, 0, 1).unsqueeze(0)
@@ -168,9 +209,14 @@ class ValidityPolicy:
             raise RuntimeError("Clip frame zero differs from the policy's observation")
         if "imagined" in self.replacements:
             clips["imagined"], extra["imagined"] = self.imagine(decoded, states, request.seed % 2**32)
+        if episode.large is not None:
+            clips.update(self.training_clips(path, clips["render"][:1]))
+            extra.update({name: {"frames_vs_render": frame_error(clips[name], clips["render"])}
+                          for name in TRAINING_PATH})
+            extra["matched"]["frames_vs_uncompressed"] = frame_error(clips["matched"], clips["uncompressed"])
 
         record = {"native": {"latent": latent_stats(generated), "frame_steps": frame_steps(decoded)},
-                  "render_vs_live_previous_call": episode.checked}
+                  "render_vs_live_previous_call": episode.checked, "large_reset_gap": episode.reset_gap}
         results = {"native": normal}
         for name in self.replacements:
             clip = clips[name]
@@ -227,7 +273,8 @@ def main():
                 "condition": "idm", "fastwam_task": TASK, "checkpoint": str(args.checkpoint),
                 "checkpoint_sha256": file_hash(args.checkpoint), "dataset_stats_sha256": file_hash(args.dataset_stats),
                 "frame_steps": FRAME_STEPS, "id_states": args.id_states if args.arm == "id" else None,
-                "replacements": replacements, "fit": FIT if "imagined" in replacements else None}
+                "replacements": replacements, "fit": FIT if "imagined" in replacements else None,
+                "training_path": PIPELINE if set(TRAINING_PATH) & set(replacements) else None}
     output_dir = args.output_dir / args.arm / args.execute
     recorder = RescueRecorder(output_dir / "rollouts", args.seed, policy)
     for module in (e7, plus_runner):

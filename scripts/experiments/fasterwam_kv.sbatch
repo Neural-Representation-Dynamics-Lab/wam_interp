@@ -83,6 +83,11 @@ if [ "$(uname -m)" = aarch64 ]; then   # DGX Spark (GB10) nodes: the home uv is 
 fi
 
 echo "host=$(hostname) job=${SLURM_JOB_ID:-local} repo=$REPO results=$RESULTS scratch=$SCRATCH"
+# Slurm binds no GPU on these nodes (vault infra/futurama/README), so without a pick every job runs on GPU 0;
+# robosuite's EGL context follows CUDA_VISIBLE_DEVICES.
+[ -n "${CUDA_VISIBLE_DEVICES:-}" ] || export CUDA_VISIBLE_DEVICES=$(nvidia-smi --query-gpu=index,memory.used \
+  --format=csv,noheader,nounits | sort -t, -k2 -n | head -1 | cut -d, -f1)
+echo "CUDA_VISIBLE_DEVICES=$CUDA_VISIBLE_DEVICES"
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv | tee "$RESULTS/nvidia-smi.csv"
 df -h /dev/shm | tail -1
 

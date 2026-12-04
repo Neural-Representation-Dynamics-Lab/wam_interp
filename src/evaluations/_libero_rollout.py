@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, is_dataclass
 from pathlib import Path
-from typing import Any, Mapping, TYPE_CHECKING
+from typing import Any, Callable, Mapping, TYPE_CHECKING
 from time import perf_counter
 
 from wam_interp.types import InferenceRequest, InferenceResult
@@ -111,6 +111,7 @@ def run_libero_episode(
     reset_fn,
     step_fn,
     environment: str = "libero",
+    rival_checks: Mapping[int, Callable[[], bool]] | None = None,
 ):
     instruction = str(task.language)
     provenance = {"task_id": task_id, "trial_index": trial_index}
@@ -142,6 +143,11 @@ def run_libero_episode(
         if success or done:
             termination_reason = "success_during_warmup" if success else "environment_done_during_warmup"
             break
+
+    rivals = dict(rival_checks or {})
+    rival_true_at_start = sorted(k for k, check in rivals.items() if check())
+    rivals = {k: check for k, check in rivals.items() if k not in rival_true_at_start}
+    rival_task = None
 
     policy_steps = 0
     inference_calls = 0
@@ -210,6 +216,10 @@ def run_libero_episode(
             if success or done:
                 termination_reason = "success" if success else "environment_done"
                 break
+            rival_task = next((k for k, check in rivals.items() if check()), None)
+            if rival_task is not None:
+                termination_reason, done = "rival_success", True
+                break
 
     if success and termination_reason == "max_steps":
         termination_reason = "success"
@@ -227,4 +237,6 @@ def run_libero_episode(
         inference_calls=inference_calls,
         total_reward=total_reward,
         inference_metadata=inference_metadata,
+        rival_task=rival_task,
+        rival_true_at_start=rival_true_at_start,
     )

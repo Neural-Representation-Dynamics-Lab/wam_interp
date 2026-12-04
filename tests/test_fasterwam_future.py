@@ -423,6 +423,7 @@ def test_future_cli_smoke(tmp_path):
         assert np.array_equal(z["jump_0__minus_h1"], z["jump_0__full"])                 # still into still: no-op
     proc = subprocess.run(cli + ["--action-seeds", "0"], capture_output=True, text=True, timeout=600)
     assert proc.returncode != 0 and "capture-seed" in proc.stderr + proc.stdout          # seed-matched content refused
+    pytest.importorskip("matplotlib")                                                    # plots need the libero extra
     proc = subprocess.run([sys.executable, str(ROOT / "scripts/experiments/plot_future.py"), str(out)],
                           capture_output=True, text=True, timeout=600)
     assert proc.returncode == 0, proc.stderr[-3000:]

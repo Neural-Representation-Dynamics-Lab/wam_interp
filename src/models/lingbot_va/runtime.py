@@ -56,6 +56,7 @@ class LingBotVARuntime:
         self.frame_st_id = 0
         self.init_latent = None
         self.prompt_embeds = self.negative_prompt_embeds = None
+        self.future_hook = None  # see infer_chunk
 
     # Prompt encoding (upstream _get_t5_prompt_embeds / encode_prompt, single prompt).
     def _t5_embeds(self, prompt: str, max_sequence_length: int = 512) -> torch.Tensor:
@@ -212,6 +213,8 @@ class LingBotVARuntime:
 
         Returns normalized actions [1, action_dim, F, A, 1] and video latents.
         init_frames is required for the first chunk of an episode and ignored afterwards.
+        future_hook, when set, is given the video latents before the pass that writes the cache and
+        returns the latents to write.
         """
         cfg = self.config
         frame_st_id = self.frame_st_id
@@ -238,6 +241,8 @@ class LingBotVARuntime:
         # 1. Video chunk. The last step writes its K/V into the cache, flagged as predicted.
         for i, t in enumerate(timesteps):
             last_step = i == len(timesteps) - 1
+            if last_step and self.future_hook is not None:
+                latents = self.future_hook(latents)
             latent_cond = init_latent[:, :, 0:1].to(self.dtype) if frame_st_id == 0 else None
             input_dict = self._prepare_latent_input(latents, None, t, t, latent_cond, None,
                                                     frame_st_id=frame_st_id)

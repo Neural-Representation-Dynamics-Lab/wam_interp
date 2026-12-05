@@ -159,15 +159,15 @@ class SceneCopy:
         finally:
             gl_context(self.live).make_current()
 
-    def drive(self, command, keep=FRAME_STEPS):
+    def drive(self, command, steps=FRAME_STEPS[-1], keep=FRAME_STEPS):
         """From the live state, the copy's states after the steps in keep, frame steps 4 to 32 unless given;
-        command(step, end-effector position) gives each of the 32 actions."""
+        command(step, end-effector position) gives each of the actions, 32 unless steps says otherwise."""
         copy_episode_state(self.live, self.env)
         gl_context(self.env).make_current()
         try:
             states = []
             with own_numpy_state():
-                for step in range(FRAME_STEPS[-1]):
+                for step in range(steps):
                     self.env.env.sim.forward()
                     self.env.step(command(step, positions(self.env)[:3]))
                     if step + 1 in keep:

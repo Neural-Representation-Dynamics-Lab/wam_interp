@@ -2,8 +2,9 @@
 # CORR2 capture (tasks/corr2.md): Fast-WAM Optional IDM (condition idm) on LIBERO-10 with Jiwon's E7 protocol.
 # corr2_capture_fw.sbatch with E7's checkpoint (yuanty/fastwam libero_optional_idm_2cam224, sha256-checked against the
 # E7 reports) and the Wan T5 / VAE / tokenizer as E7's config loads them (redirect_common_files=true: DiffSynth's
-# converted safetensors, from ModelScope, FastWAM's default source), all staged in /dev/shm. E7 ran in the LIBERO-Plus
-# checkout; this uses upstream LIBERO, as the other CORR2 captures. Arguments: the run name, then the capture arguments
+# converted safetensors, from ModelScope, FastWAM's default source), all staged in /dev/shm. --tasks (ID) runs upstream
+# LIBERO, as the other CORR2 captures; --variants (OOD) the LIBERO-Plus checkout, as E7 (libero_env.sh). Arguments: the
+# run name, then the capture arguments
 # other than model, checkpoint and output dir:
 #   fq submit wam_interp corr-capture 100 ~/kv_results/corr2/idm-smoke1 scripts/cluster/corr2_capture_fastwam_idm.sbatch \
 #     idm-smoke1 --tasks 0 --inits 3 --seed 42 --branch-every 2 --video-seeds 2 --action-seeds 1 --verify-branching
@@ -19,6 +20,7 @@
 
 set -euo pipefail
 RUN=$1; shift
+case " $* " in *" --variants "*) PLUS=1;; *) PLUS=0;; esac  # LIBERO-Plus variants (OOD), see libero_env.sh
 REPO="${SLURM_SUBMIT_DIR:-$PWD}"
 [ -d "$REPO/src" ] || REPO="${REPO/#\/nethome\//\/nethome-instruction\/}"
 HOME_DIR="$HOME"; ls "$HOME_DIR" >/dev/null 2>&1 || HOME_DIR="${HOME/#\/nethome\//\/nethome-instruction\/}"
@@ -51,25 +53,13 @@ echo "host=$(hostname) job=$SLURM_JOB_ID gpu=$CUDA_VISIBLE_DEVICES results=$RESU
 nvidia-smi --query-gpu=index,name,memory.used,memory.total --format=csv | tee "$RESULTS/nvidia-smi.csv"
 
 cp -r "$REPO" "$SCRATCH/wam_interp" && cd "$SCRATCH/wam_interp"
-find src scripts tests -name '*.py' -o -name '*.sbatch' | sort | xargs sha256sum > "$RESULTS/source_sha256.txt"
+find src scripts tests -name '*.py' -o -name '*.sbatch' -o -name '*.sh' | sort | xargs sha256sum > "$RESULTS/source_sha256.txt"
 
 T0=$(date +%s)
 "$UV" venv --python 3.10 "$SCRATCH/venv" -q && . "$SCRATCH/venv/bin/activate"
 "$UV" pip install -q torch==2.7.1 torchvision==0.22.1 --index-url https://download.pytorch.org/whl/cu128
-"$UV" pip install -q -e ".[fastwam,libero]" pytest Pillow h5py  # robosuite.utils.camera_utils imports h5py
-git clone -q --depth 1 --no-checkout --branch master https://github.com/Lifelong-Robot-Learning/LIBERO.git "$SCRATCH/LIBERO"
-git -C "$SCRATCH/LIBERO" fetch -q --depth 1 origin 8f1084e3132a39270c3a13ebe37270a43ece2a01
-git -C "$SCRATCH/LIBERO" checkout -q --detach 8f1084e3132a39270c3a13ebe37270a43ece2a01
-"$UV" pip install -q -e "$SCRATCH/LIBERO" --no-deps --config-settings editable_mode=compat
-mkdir -p "$LIBERO_CONFIG_PATH" "$SCRATCH/libero_datasets"
-LR="$SCRATCH/LIBERO/libero/libero"
-cat > "$LIBERO_CONFIG_PATH/config.yaml" <<EOF
-benchmark_root: $LR
-bddl_files: $LR/bddl_files
-init_states: $LR/init_files
-datasets: $SCRATCH/libero_datasets
-assets: $LR/assets
-EOF
+. scripts/cluster/libero_env.sh
+libero_env fastwam "$PLUS"
 "$UV" pip freeze > "$RESULTS/pip_freeze.txt"
 echo "env ready in $(( $(date +%s) - T0 ))s"
 
@@ -95,8 +85,12 @@ for repo, pattern in (('DiffSynth-Studio/Wan-Series-Converted-Safetensors', 'mod
 download > "$SCRATCH/download.log" 2>&1 &
 DL=$!
 
+if [ "$PLUS" = 1 ]; then
+  libero_plus_assets
+  echo "LIBERO-Plus assets ready in $(( $(date +%s) - T0 ))s ($(du -sh "$LR/assets" | cut -f1))"
+fi
 python -m pytest -q -s -p no:cacheprovider tests/test_corr_capture.py tests/test_corr_capture_fastwam.py \
-  tests/test_corr_capture_libero.py tests/test_lingbot_repeat.py 2>&1 | tee "$RESULTS/preflight.txt"  # pipefail
+  "$PRE" tests/test_lingbot_repeat.py 2>&1 | tee "$RESULTS/preflight.txt"  # pipefail
 wait "$DL" || { cat "$SCRATCH/download.log"; echo "checkpoint download failed"; exit 1; }
 # E7's checkpoint_sha256 and dataset_stats_sha256 (experiment_results/fastwam_e7_normal reports)
 sha256sum -c - <<EOF

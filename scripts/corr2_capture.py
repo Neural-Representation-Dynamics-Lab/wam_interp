@@ -9,6 +9,7 @@ overlay PNGs. Seed offsets for branches: video range(V), action range(V, V + A),
         --tasks 0 --inits 0 --seed 42 --output-dir results/corr2/smoke \\
         --branch-every 1 --video-seeds 4 --action-seeds 2 --verify-branching
 
+Fast-WAM IDM: --model fastwam_idm --checkpoint <dir with libero_optional_idm_2cam224.pt and its dataset stats JSON>.
 Faster-WAM: --model fasterwam --checkpoint <dir with step_021700.pt and dataset_stats.json> (hustvl/FasterWAM libero/).
 DEPTH1: --video-denoise-steps k runs k of Faster-WAM's own video denoising steps before the action expert reads it.
 
@@ -44,6 +45,12 @@ PROTOCOL = {
     "fasterwam": {"num_steps_wait": 30, "max_steps": 700, "camera_resolution": 256, "replan_steps": 16,
                   "action_horizon": 32, "inference_options": {"condition": "one_pass_future_cache",
                                                               "num_inference_steps": 10, "num_video_frames": 9}},
+    # Jiwon's E7 (experiment_results/fastwam_e7_normal id/normal report: config and per-call metadata): condition idm,
+    # 10 inference steps, 9 video frames, horizon 32, replan 10, 30 warm-up steps, 256 px, max_steps null = 700 for
+    # libero_10 (_max_steps). sigma_shift 1.0 comes from the checkpoint config through adapter.inference_defaults().
+    "fastwam_idm": {"num_steps_wait": 30, "max_steps": 700, "camera_resolution": 256, "replan_steps": 10,
+                    "action_horizon": 32, "inference_options": {"condition": "idm", "num_inference_steps": 10,
+                                                                "num_video_frames": 9}},
 }
 
 
@@ -56,6 +63,17 @@ def load(model, checkpoint, depth):
 
         adapter = LingBotVALiberoAdapter(load_lingbot_va(checkpoint_dir=checkpoint))
         return adapter, LingbotImagery(adapter.model)
+    if model == "fastwam_idm":
+        from omegaconf import OmegaConf
+        from wam_interp.experiments.corr_capture_fastwam import FastwamImagery
+        from wam_interp.models.fastwam.libero_adapter import FastWAMLiberoAdapter
+        from wam_interp.models.fastwam.loader import compose_fastwam_config, load_fastwam
+
+        cfg = compose_fastwam_config("libero_optional_idm_2cam224_1e-4")  # E7's task config
+        adapter = FastWAMLiberoAdapter(load_fastwam(cfg, checkpoint / "libero_optional_idm_2cam224.pt"),
+                                       data_config=OmegaConf.to_container(cfg.data.train, resolve=True),
+                                       dataset_stats=checkpoint / "libero_optional_idm_2cam224_dataset_stats.json")
+        return adapter, FastwamImagery(adapter, PROTOCOL[model]["replan_steps"])
     from omegaconf import OmegaConf
     from wam_interp.experiments.fasterwam_future import FutureRunner
     from wam_interp.models.fasterwam.libero_adapter import FasterWAMLiberoAdapter

@@ -75,6 +75,7 @@ class FastWAMOptionalIDM(FastWAMIDM):
         tiled: bool = False,
         compile_action_infer: bool = False,
         action_infer_mode: str = "idm",
+        action_seed: Optional[int] = None,
     ) -> dict[str, Any]:
         if action_infer_mode == "idm":
             if num_video_frames is None:
@@ -96,9 +97,12 @@ class FastWAMOptionalIDM(FastWAMIDM):
                 rand_device=rand_device,
                 tiled=tiled,
                 compile_action_infer=compile_action_infer,
+                action_seed=action_seed,
             )
 
         if action_infer_mode == "first_frame":
+            if action_seed is not None:
+                raise ValueError("`action_seed` applies to `action_infer_mode='idm'` only.")
             return FastWAM.infer_action(
                 self,
                 prompt=prompt,

@@ -8,9 +8,9 @@ real_jpg and rt_jpg hold the executed frame and its VAE round trip at the same s
 the model resolution (imagery.view), in the orientation the env renders. Not saved: LingBot-VA's first chunk
 (anchored on the init frame, it covers only 12 steps) and a final chunk that depicts steps past T - 1. That final
 chunk (the one in which a success ends the episode) keeps only its imagined frames, fin_imag_jpg [F] at the steps
-fin_imag_t [F] (both empty when the last chunk is saved). Camera: p = K @ (world_to_cam @ [x, 1])[:3]; (col, row) =
-p[:2] / p[2] has pixel centres at integers in the OpenCV pinhole image, and flip "vertical" means the stored row is
-H - 1 - row.
+fin_imag_t [F] (both empty when the last chunk is saved); fin_real_jpg [1] is the executed frame at T - 1. Camera:
+p = K @ (world_to_cam @ [x, 1])[:3]; (col, row) = p[:2] / p[2] has pixel centres at integers in the OpenCV pinhole
+image, and flip "vertical" means the stored row is H - 1 - row.
 
 Branches (A2): at every branch_every-th saved chunk, each (video seed, action seed) pair is predicted from the same
 model state and executed open loop in the main env from an exact snapshot of the chunk's state, which is restored
@@ -213,6 +213,7 @@ class Capture:
         fin = len(self.chunks) - 1 not in keep and len(last["steps"]) == F  # the final chunk, past T - 1
         out["fin_imag_t"] = np.array(last["steps"] if fin else [], np.int64)  # [F] or [0]
         out["fin_imag_jpg"] = objs([jpg(f) for f in last["frames"]] if fin else [])
+        out["fin_real_jpg"] = objs([jpg(frames[T - 1])])  # the final state, e.g. the success step
         index = {c: i for i, c in enumerate(keep)}
         bs = [b for b in self.branches if b["c"] in index]
         out["br_c"] = np.array([index[b["c"]] for b in bs], np.int64)  # [B]

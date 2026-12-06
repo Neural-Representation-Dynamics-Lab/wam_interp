@@ -123,7 +123,7 @@ def test_files_have_the_other_models_shapes(tmp_path, monkeypatch):
               "sim_state": (T, 13), "t0": (C,), "imag_t": (C, F), "vseed": (C,), "aseed": (C,), "imag_jpg": (C * F,),
               "real_jpg": (C * F,), "rt_jpg": (C * F,), "br_c": (B,), "br_vseed": (B,), "br_aseed": (B,),
               "br_imag_jpg": (B * F,), "br_real_jpg": (B * F,), "br_eef_pos": (B, F, 3), "br_gripper_qpos": (B, F, 2),
-              "br_obj_pos": (B, F, K, 3), "br_pred": (B, F, P), "fin_imag_t": (0,), "fin_imag_jpg": (0,)}
+              "br_obj_pos": (B, F, K, 3), "br_pred": (B, F, P), "fin_imag_t": (0,), "fin_imag_jpg": (0,), "fin_real_jpg": (1,)}
     assert {k: z[k].shape for k in z} == shapes
     assert {k: z[k].dtype for k in z} == {k: lb[k].dtype for k in lb}
     load = pytest.importorskip("corr2.load")  # scripts/corr2: the analysis loader's own validation

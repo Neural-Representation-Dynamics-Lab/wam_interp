@@ -117,7 +117,7 @@ def main():
     adapter = load_adapter(args, protocol)
     args.output_dir.mkdir(parents=True, exist_ok=True)
     report = {"experiment": "SEM1 slowed and dimmed scripted futures", "protocol": protocol,
-              "checkpoint": str(args.checkpoint), "source": E7.source_revision(),
+              "checkpoint": str(args.checkpoint), "source": "source_sha256.txt",  # the job's copy has no .git
               "package_versions": package_versions(), "started": datetime.now(timezone.utc).isoformat(),
               "completed": False, "rows": []}
     path = args.output_dir / "rows.json"

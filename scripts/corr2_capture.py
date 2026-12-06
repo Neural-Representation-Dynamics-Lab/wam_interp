@@ -10,6 +10,7 @@ overlay PNGs. Seed offsets for branches: video range(V), action range(V, V + A),
         --branch-every 1 --video-seeds 4 --action-seeds 2 --verify-branching
 
 Faster-WAM: --model fasterwam --checkpoint <dir with step_021700.pt and dataset_stats.json> (hustvl/FasterWAM libero/).
+DEPTH1: --video-denoise-steps k runs k of Faster-WAM's own video denoising steps before the action expert reads it.
 """
 
 import argparse
@@ -38,7 +39,9 @@ PROTOCOL = {
 }
 
 
-def load(model, checkpoint):
+def load(model, checkpoint, depth):
+    if model != "fasterwam" and depth:
+        raise ValueError("--video-denoise-steps is Faster-WAM only")
     if model == "lingbot_va":
         from wam_interp.models.lingbot_va.libero_adapter import LingBotVALiberoAdapter
         from wam_interp.models.lingbot_va.loader import load_lingbot_va
@@ -58,7 +61,7 @@ def load(model, checkpoint):
     runner = FutureRunner(adapter.model, action_horizon=p["action_horizon"],
                           num_video_frames=p["inference_options"]["num_video_frames"],
                           num_inference_steps=p["inference_options"]["num_inference_steps"])
-    return adapter, FasterwamImagery(adapter, runner)
+    return adapter, FasterwamImagery(adapter, runner, depth)
 
 
 def episode(adapter, imagine, task, task_id, init, state, seed, branch, config):
@@ -132,6 +135,7 @@ def main():
     parser.add_argument("--video-seeds", type=int, required=True)
     parser.add_argument("--action-seeds", type=int, required=True)
     parser.add_argument("--verify-branching", action="store_true")
+    parser.add_argument("--video-denoise-steps", type=int, default=0, help="Faster-WAM only (DEPTH1); 0 = native")
     args = parser.parse_args()
     if args.branch_every and not (args.video_seeds and args.action_seeds):
         parser.error("branches need at least one video and one action seed")
@@ -141,7 +145,7 @@ def main():
     config = LiberoEvalConfig(task_suite_name=SUITE, task_ids=tuple(args.tasks), seed=args.seed,
                               **PROTOCOL[args.model])
     config.validate()
-    adapter, imagine = load(args.model, args.checkpoint)
+    adapter, imagine = load(args.model, args.checkpoint, args.video_denoise_steps)
     suite = _get_suite(SUITE)
     for task_id in args.tasks:
         task = suite.get_task(task_id)
@@ -164,6 +168,8 @@ def main():
                     "instruction": task.language, "init_id": init, "seed": args.seed,
                     "replan_steps": config.replan_steps, "action_horizon": config.action_horizon,
                     "success": bool(result.success), "n_steps": len(cap.rows), "category": "id"}
+            if args.video_denoise_steps:
+                meta["video_denoise_steps"] = args.video_denoise_steps
             path = args.output_dir / "episodes" / stem
             cap.write(path, meta)
             arrays = cap.arrays()

@@ -77,7 +77,7 @@ class Env(FakeEnv):
         return {**super()._raw(), "agentview_image": frame, "robot0_eye_in_hand_image": frame[::-1].copy()}
 
 
-def fasterwam(tiny, tmp_path, monkeypatch):
+def fasterwam(tiny, tmp_path, monkeypatch, depth):
     """run() parts from script.load("fasterwam"), with the tiny model and MODEL px cameras for the checkpoint."""
     from wam_interp.models.fasterwam import loader
 
@@ -94,12 +94,12 @@ def fasterwam(tiny, tmp_path, monkeypatch):
     monkeypatch.setattr(loader, "load_fasterwam", lambda cfg, path: tiny)
     tmp_path.mkdir(parents=True, exist_ok=True)
     (tmp_path / "dataset_stats.json").write_text(json.dumps(STATS))
-    adapter, imagine = script.load("fasterwam", tmp_path)
+    adapter, imagine = script.load("fasterwam", tmp_path, depth)
     return lambda knobs: (adapter, imagine, Env)
 
 
 def test_format_mapping_and_round_trip(tmp_path, monkeypatch, tiny):
-    cap, z, side = run(tmp_path, monkeypatch, model="fasterwam", parts=fasterwam(tiny, tmp_path / "ck", monkeypatch))
+    cap, z, side = run(tmp_path, monkeypatch, model="fasterwam", parts=fasterwam(tiny, tmp_path / "ck", monkeypatch, 0))
     assert {k: z[k].dtype for k in z} == {k: np.dtype(v) for k, v in NPZ.items()}
     assert side["imagined"]["offset"] == [0, 4, 8, 12, 16] and side["imagined"]["frames_per_chunk"] == F
     # 30 warm-up steps, then chunks at 0, 16, 32, 48; the one at 48 would depict step 64 > T - 1 = 60
@@ -122,9 +122,9 @@ def test_format_mapping_and_round_trip(tmp_path, monkeypatch, tiny):
 
 def test_seeds_and_branches(tmp_path, monkeypatch, tiny):
     ref, _, _ = run(tmp_path, monkeypatch, name="plain", model="fasterwam",
-                    parts=fasterwam(tiny, tmp_path / "ck1", monkeypatch))
+                    parts=fasterwam(tiny, tmp_path / "ck1", monkeypatch, 0))
     cap, z, _ = run(tmp_path, monkeypatch, branch=(2, [0, 1], [2, 3]), name="branched", model="fasterwam",
-                    parts=fasterwam(tiny, tmp_path / "ck2", monkeypatch))
+                    parts=fasterwam(tiny, tmp_path / "ck2", monkeypatch, 0))
     assert script.main_differs(ref, cap) == []  # branching leaves the main rollout bit-identical
     assert z["br_c"].tolist() == [0] * 4 + [2] * 4  # saved chunks 0 and 2: Faster-WAM's first chunk is saved
     imag = z["br_imag_jpg"].reshape(8, F)
@@ -145,15 +145,16 @@ def test_seeds_and_branches(tmp_path, monkeypatch, tiny):
 def test_the_analysis_loader_accepts_the_files(tmp_path, monkeypatch, tiny):
     load = pytest.importorskip("corr2.load")  # scripts/corr2 of the analysis branch on the path
     _, _, side = run(tmp_path, monkeypatch, branch=(2, [0, 1], [2, 3]), model="fasterwam",
-                     parts=fasterwam(tiny, tmp_path / "ck", monkeypatch))
+                     parts=fasterwam(tiny, tmp_path / "ck", monkeypatch, 0))
     ep = load.episode(tmp_path / "ep" / "episodes" / "libero_10_t00_i00_s42.npz")
     assert ep.T == side["n_steps"] and len(ep.t0) == 3 and len(ep.br_c) == 8
     assert load.grid(ep)[:, 1:].all() and not load.grid(ep)[:, 0].any()
     assert load.frames(ep.jpg["imag"][0], ep.cam).shape == (F, MODEL, MODEL, 3)
 
 
-def test_runner_must_match_the_native_prediction(tmp_path, monkeypatch, tiny):
-    parts = fasterwam(tiny, tmp_path / "ck", monkeypatch)
+@pytest.mark.parametrize("depth", [0, 3])
+def test_runner_must_match_the_native_prediction(tmp_path, monkeypatch, tiny, depth):
+    parts = fasterwam(tiny, tmp_path / "ck", monkeypatch, depth)
     runner = parts({})[1].runner
     exact = runner.run
 
@@ -169,7 +170,7 @@ def test_runner_must_match_the_native_prediction(tmp_path, monkeypatch, tiny):
 
 def test_seen_is_exact_from_the_bf16_input(tmp_path, monkeypatch, tiny):
     """Every uint8 value survives the adapter's bf16 [-1, 1] input; seen and view agree in env orientation."""
-    adapter, imagine, _ = fasterwam(tiny, tmp_path / "ck", monkeypatch)({})
+    adapter, imagine, _ = fasterwam(tiny, tmp_path / "ck", monkeypatch, 0)({})
     adapter.transforms.model = SimpleNamespace(device=torch.device("cpu"), torch_dtype=torch.bfloat16)
     v = np.arange(256).reshape(MODEL, MODEL)
     frame = np.stack([v, 255 - v, v.T], -1).astype(np.uint8)  # env at the model resolution: no resize
@@ -180,3 +181,18 @@ def test_seen_is_exact_from_the_bf16_input(tmp_path, monkeypatch, tiny):
     assert prepared.image.dtype == torch.bfloat16
     assert np.array_equal(imagine.view(frame), frame)
     assert np.array_equal(imagine.seen(SimpleNamespace(observation=prepared)), frame)
+
+
+def test_depth_changes_the_video_and_the_actions(tmp_path, monkeypatch, tiny):
+    """DEPTH1: k of the model's own video denoising steps before the cache pass change the imagined video and the
+    actions read from it; the context frame and the native check (made at depth 0) are unchanged."""
+    _, z0, side0 = run(tmp_path, monkeypatch, name="k0", model="fasterwam",
+                       parts=fasterwam(tiny, tmp_path / "ck0", monkeypatch, 0))
+    _, z3, side3 = run(tmp_path, monkeypatch, name="k3", model="fasterwam",
+                       parts=fasterwam(tiny, tmp_path / "ck3", monkeypatch, 3))
+    assert "DEPTH1" in side3["imagined"]["fps_mapping"] and "DEPTH1" not in side0["imagined"]["fps_mapping"]
+    assert z0["imag_jpg"][0] == z3["imag_jpg"][0]  # chunk 0 starts from the same state: same context frame
+    assert all(z0["imag_jpg"][k] != z3["imag_jpg"][k] for k in range(1, F))
+    assert not np.array_equal(z0["action"][:16], z3["action"][:16])
+    with pytest.raises(ValueError, match="Faster-WAM only"):
+        script.load("lingbot_va", tmp_path, 3)

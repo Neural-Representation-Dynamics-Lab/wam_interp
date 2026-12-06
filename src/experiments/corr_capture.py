@@ -369,6 +369,8 @@ class FasterwamImagery:
     from the model's components and seeds the video noise (request.seed) apart from the action noise (action_seed).
     The main rollout couples them; its first prediction per episode is checked bit for bit against the adapter's
     native call. The model sees each camera rotated 180 degrees and resized, agentview | wrist side by side.
+    depth (DEPTH1): the model's own video denoising steps before the cache pass; 0 = native. At depth > 0 the native
+    check is made on the runner's depth-0 prediction.
     """
     F = 5
     offset = [0, 4, 8, 12, 16]
@@ -391,14 +393,18 @@ class FasterwamImagery:
           "passed through the adapter's own rotate + resize (imagine.view); the 256 px env frame itself cannot equal "
           "a 224 px input")
 
-    def __init__(self, adapter, runner):
+    def __init__(self, adapter, runner, depth):
         t = adapter.transforms
         d, stride = t.data_config, t.data_config["action_video_freq_ratio"]  # control steps per video frame
         if (t.num_cameras, t.concat_multi_camera, runner.action_horizon, runner.num_video_frames, self.offset) != (
                 2, "horizontal", d["num_frames"] - 1, (d["num_frames"] - 1) // stride + 1,
                 list(range(0, stride * self.F, stride))):
             raise ValueError("The model's camera layout or video frame <-> step mapping is not this imagery's")
-        self.adapter, self.runner = adapter, runner
+        self.adapter, self.runner, self.depth = adapter, runner, depth
+        if depth:
+            self.fps_mapping = type(self).fps_mapping + (
+                f" DEPTH1: the model first runs {depth} of its own {runner.num_inference_steps} video denoising steps, "
+                f"so each frame is x0 at schedule step {depth}, the timestep its action expert's cache pass reads.")
         adapter.predict_action = self.predict  # shadows the native method on this instance
 
     def reset(self):
@@ -418,10 +424,12 @@ class FasterwamImagery:
                 r.sigma_shift, False):
             raise ValueError("The request's inference settings differ from the FutureRunner's")
         out = r.run(request.observation, seed=request.seed if action_seed is None else action_seed,
-                    source=VideoSource(seed=request.seed), want_x0=True)
+                    source=VideoSource(seed=request.seed, denoise_steps=self.depth), want_x0=True)
         if action_seed is None and not self.checked:  # the episode's first main prediction
+            ref = out if not self.depth else r.run(request.observation, seed=request.seed,
+                                                    source=VideoSource(seed=request.seed))
             native = type(self.adapter).predict_action(self.adapter, request).actions
-            if not torch.equal(out.actions, native):
+            if not torch.equal(ref.actions, native):
                 raise RuntimeError("FutureRunner does not reproduce Faster-WAM's native one-pass prediction")
             self.checked = True
         self.x0 = out.x0  # [1, C, 3, h, w]

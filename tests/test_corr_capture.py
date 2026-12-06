@@ -24,7 +24,8 @@ NPZ = {"eef_pos": np.float32, "gripper_qpos": np.float32, "obj_pos": np.float32,
        "action": np.float32, "sim_state": np.float64, "t0": np.int64, "imag_t": np.int64, "vseed": np.int64,
        "aseed": np.int64, "imag_jpg": object, "real_jpg": object, "rt_jpg": object, "br_c": np.int64,
        "br_vseed": np.int64, "br_aseed": np.int64, "br_imag_jpg": object, "br_real_jpg": object,
-       "br_eef_pos": np.float32, "br_gripper_qpos": np.float32, "br_obj_pos": np.float32, "br_pred": np.bool_}
+       "br_eef_pos": np.float32, "br_gripper_qpos": np.float32, "br_obj_pos": np.float32, "br_pred": np.bool_,
+       "fin_imag_t": np.int64, "fin_imag_jpg": object}
 JSON = {"model", "suite", "task_id", "bddl_file", "instruction", "init_id", "seed", "replan_steps", "action_horizon",
         "success", "n_steps", "category", "objects", "predicates", "camera", "imagined", "round_trip",
         "dropped_first_chunk", "dropped_last_chunk", "branch"}
@@ -215,7 +216,7 @@ def test_format_end_to_end(tmp_path, monkeypatch):
               "sim_state": (T, 13), "t0": (C,), "imag_t": (C, F), "vseed": (C,), "aseed": (C,), "imag_jpg": (C * F,),
               "real_jpg": (C * F,), "rt_jpg": (C * F,), "br_c": (0,), "br_vseed": (0,), "br_aseed": (0,),
               "br_imag_jpg": (0,), "br_real_jpg": (0,), "br_eef_pos": (0, F, 3), "br_gripper_qpos": (0, F, 2),
-              "br_obj_pos": (0, F, K, 3), "br_pred": (0, F, P)}
+              "br_obj_pos": (0, F, K, 3), "br_pred": (0, F, P), "fin_imag_t": (0,), "fin_imag_jpg": (0,)}
     assert {k: z[k].shape for k in z} == shapes
     # chunks at 0 (12 actions, not saved), 12, 28, 44; the last runs to step 60 = T - 1 and is kept
     assert z["t0"].tolist() == [12, 28, 44] and (z["imag_t"] == z["t0"][:, None] + np.arange(F)).all()
@@ -299,7 +300,8 @@ SOURCES = {  # knob -> npz keys (and json keys) it must change, and nothing else
     "init": ({"obj_pos", "sim_state"}, set()),
     "instruction": (set(), {"instruction"}),
     "late_at": ({"pred", "t0", "imag_t", "vseed", "aseed", "imag_jpg", "real_jpg", "rt_jpg", "eef_pos",
-                 "gripper_qpos", "obj_pos", "action", "sim_state"}, {"success", "n_steps", "dropped_last_chunk"}),
+                 "gripper_qpos", "obj_pos", "action", "sim_state", "fin_imag_t", "fin_imag_jpg"},
+                {"success", "n_steps", "dropped_last_chunk"}),
 }
 VALUES = {"eef": 0.1, "gripper": 0.01, "obj": 0.2, "pred": 0.5, "sim": 1.0, "frame": 40, "imag": 40, "recon": 40,
           "action": 0.2, "init": 0.3, "instruction": "put the can in the box", "late_at": 36 + WARM}
@@ -443,3 +445,14 @@ def full_decode(vae, latents):
     with torch.no_grad():
         video = vae.decode(z).sample[0]  # [3, frames, 32, 32]
     return ((video.float() + 1) * 127.5).round().byte().permute(1, 2, 3, 0).flip(1).numpy()
+
+
+def test_the_final_chunk_keeps_its_imagined_frames(tmp_path, monkeypatch):
+    """The chunk cut off by the episode's end (where a success ends it) is not a saved chunk, but its imagined frames
+    are kept with their steps, past T - 1."""
+    cap, z, side = run(tmp_path, monkeypatch, {"late_at": VALUES["late_at"]})
+    last = cap.chunks[-1]
+    assert side["success"] and side["dropped_last_chunk"] and last["steps"][-1] > side["n_steps"] - 1
+    assert z["fin_imag_t"].tolist() == list(last["steps"]) and len(z["fin_imag_jpg"]) == F
+    assert list(z["fin_imag_jpg"]) == [cc.jpg(f) for f in last["frames"]]
+    assert z["fin_imag_t"][0] > z["t0"][-1]  # not a saved chunk

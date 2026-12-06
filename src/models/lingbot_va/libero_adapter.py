@@ -53,7 +53,7 @@ class LingBotVALiberoAdapter(LingBotVAAdapter):
             },
         )
 
-    def predict_action(self, request, recorder=None):
+    def predict_action(self, request, recorder=None, action_seed=None):
         if not self._in_episode:
             raise RuntimeError("begin_episode() must run before LingBot-VA predicts in LIBERO")
         # New frames since the last chunk mean it was executed; none means a repeat prediction.
@@ -69,7 +69,7 @@ class LingBotVALiberoAdapter(LingBotVAAdapter):
                 )
             self.update(self._frames, self._last_chunk)
             self._frames = []
-        return super().predict_action(request, recorder=recorder)
+        return super().predict_action(request, recorder=recorder, action_seed=action_seed)
 
     def postprocess_actions(self, actions: Any, *, environment: str = "libero"):
         if environment != "libero":

@@ -207,11 +207,15 @@ class LingBotVARuntime:
     @torch.no_grad()
     def infer_chunk(self, init_frames: list[torch.Tensor] | None = None,
                     generator: torch.Generator | None = None,
-                    num_inference_steps: int | None = None):
+                    num_inference_steps: int | None = None,
+                    action_generator: torch.Generator | None = None):
         """Denoise one video chunk, then the action chunk reading its KV cache.
 
         Returns normalized actions [1, action_dim, F, A, 1] and video latents.
         init_frames is required for the first chunk of an episode and ignored afterwards.
+        Upstream draws the video then the action noise from one generator. A separate
+        action_generator skips a video-shaped draw first, so seeding it like generator
+        reproduces the coupled noise.
         """
         cfg = self.config
         frame_st_id = self.frame_st_id
@@ -222,10 +226,14 @@ class LingBotVARuntime:
             self.init_latent = self.encode_frames(init_frames)
         init_latent = self.init_latent
 
-        latents = torch.randn(1, 48, frame_chunk_size, self.latent_height, self.latent_width,
-                              generator=generator, device=self.device, dtype=self.dtype)
+        latent_shape = (1, 48, frame_chunk_size, self.latent_height, self.latent_width)
+        latents = torch.randn(latent_shape, generator=generator, device=self.device, dtype=self.dtype)
+        if action_generator is None:
+            action_generator = generator
+        else:
+            torch.randn(latent_shape, generator=action_generator, device=self.device, dtype=self.dtype)
         actions = torch.randn(1, cfg.action_dim, frame_chunk_size, self.action_per_frame, 1,
-                              generator=generator, device=self.device, dtype=self.dtype)
+                              generator=action_generator, device=self.device, dtype=self.dtype)
 
         video_step = cfg.video_exec_step
         self.scheduler.set_timesteps(num_inference_steps or cfg.num_inference_steps)

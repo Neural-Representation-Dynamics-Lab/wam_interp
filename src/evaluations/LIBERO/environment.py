@@ -153,3 +153,30 @@ def initial_states_for_task(task_suite: Any, task_id: int):
     path = Path(get_libero_path("init_states")) / task.problem_folder / task.init_states_file
     # torch>=2.6 rejects these pickled numpy arrays unless weights_only=False
     return torch.load(path, weights_only=False)
+
+
+def snapshot_state(env: Any):
+    """Exact simulator state: a full MjData copy plus the state robosuite keeps outside MuJoCo (gripper action,
+    controller goals, step counters, observable timers). Physics and rendering resume identically after
+    ``restore_state``; reset + set_init_state does not (it drops the solver warm start)."""
+    import copy
+
+    import numpy as np
+
+    inner = env.env
+    saved = copy.copy(inner.sim.data._data)  # full MjData copy; mujoco 3.3.2 has no in-place mj_copyData
+    objs = [inner, *inner.robots, *[r.controller for r in inner.robots], *[r.gripper for r in inner.robots],
+            *inner._observables.values()]
+    keep = (np.ndarray, np.generic, int, float, bool)
+    return saved, [(o, {k: copy.deepcopy(v) for k, v in vars(o).items() if isinstance(v, keep)}) for o in objs]
+
+
+def restore_state(env: Any, snapshot) -> None:
+    import copy
+
+    inner = env.env
+    saved, attrs = snapshot
+    inner.sim.data._data = copy.copy(saved)  # robosuite 1.4 reads MuJoCo data only through sim.data._data
+    for obj, values in attrs:
+        for key, value in values.items():
+            setattr(obj, key, copy.deepcopy(value))

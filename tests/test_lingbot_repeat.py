@@ -166,3 +166,27 @@ def test_libero_adapter_allows_repeats_and_keeps_first_chunk_trim():
     commands = [adapter.postprocess_actions(adapter.predict_action(req).actions) for _ in range(2)]
     assert commands[0].shape == commands[1].shape == (CHUNK - 4, 7)  # first chunk drops one frame
     np.testing.assert_array_equal(commands[0], commands[1])
+
+
+@pytest.mark.parametrize("chunks_before", [0, 2])
+def test_action_seed_decouples_action_noise_from_video_noise(chunks_before):
+    """action_seed == seed reproduces the coupled default exactly; another action_seed keeps the video."""
+    adapter = LingBotVAAdapter(tiny_runtime())
+    adapter.reset("task")
+    advance(adapter, chunks_before)
+    runs = {}
+    for name, action_seed in (("coupled", None), ("same", 7), ("other", 8)):
+        latents = {}
+        infer = adapter.model.infer_chunk
+        def keep(*args, **kwargs):
+            out = infer(*args, **kwargs)
+            latents["z"] = out[1]
+            return out
+        adapter.model.infer_chunk = keep
+        actions = adapter.predict_action(request(seed=7), action_seed=action_seed).actions
+        adapter.model.infer_chunk = infer
+        runs[name] = (actions, latents["z"])
+    assert torch.equal(runs["same"][0], runs["coupled"][0])
+    assert torch.equal(runs["same"][1], runs["coupled"][1])
+    assert torch.equal(runs["other"][1], runs["coupled"][1])
+    assert not torch.equal(runs["other"][0], runs["coupled"][0])

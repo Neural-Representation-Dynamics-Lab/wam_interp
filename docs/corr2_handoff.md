@@ -1,6 +1,6 @@
 # Handoff: world-action model correspondence experiments
 
-For Dun Li Chan and his agent, from Praneeth (2026-12-06, revised ~10:30). Question behind both runs: does the robot do
+For Dun Li Chan and his agent, from Praneeth (2026-12-06, revised ~09:25). Question behind both runs: does the robot do
 what its model's imagined video shows, and when it fails, did the imagined video already show the failure? Run the
 sections in order. Each lists the question, the rule fixed before any data, exact commands, cost, outputs and what to
 send back.
@@ -27,7 +27,7 @@ Commits, oldest first: abe6b05 measure and analysis code; a2a2026 readers; 525b0
 Faster-WAM capture; 1fcb14f, 9eb2ff7 DEPTH1 (cut); 6625964 LIBERO-Plus variants; 3cd2c28 Fast-WAM IDM capture; 9591c58
 the capture keeps the imagined frames of the chunk in which the episode ends (`fin_imag_jpg`, `fin_imag_t`; every other
 array unchanged); 65e077b the LIBERO / LIBERO-Plus setup moved into `scripts/cluster/libero_env.sh`, shared by the
-capture jobs.
+capture jobs; 074411d the capture also keeps the executed frame of the last step (`fin_real_jpg`).
 
 - Jobs are Slurm scripts. Their `#SBATCH` headers (partition `general`, `--gres=gpu:gb10:1` for capture,
   `--gres=gpu:l4:1` for analysis, log paths under `/nethome-instruction/pi34`) are for our cluster (Futurama): change
@@ -86,7 +86,7 @@ untested; the job's preflight checks it first.
 
 Question. When the robot succeeds in familiar scenes, did its imagined video show the goal reached? Our earlier
 in-distribution captures cannot answer this: the episode ends at the success step, and they dropped the imagined
-frames of that last chunk. Commit 9591c58 keeps them.
+frames of that last chunk. Commits 9591c58 and 074411d keep them and the final executed frame.
 
 Setup. LIBERO-10 tasks 0-9 x inits 7-8, seed 42, no branches, 20 episodes in two jobs. No primary rule: the output is
 descriptive bucket counts by task, labeled on our side.

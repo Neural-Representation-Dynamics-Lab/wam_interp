@@ -68,8 +68,9 @@ def fastwam(tmp_path, monkeypatch):
 
     compose = loader.compose_fastwam_config
 
-    def small(task):
-        cfg = compose(task)
+    def small(task, overrides):
+        cfg = compose(task, overrides=overrides)
+        assert cfg.model.redirect_common_files is False  # the original Wan .pth files, staged from HF
         cfg.data.train.video_size = [MODEL, 2 * MODEL]
         for meta in cfg.data.train.shape_meta.images:
             meta.shape = [3, MODEL, MODEL]

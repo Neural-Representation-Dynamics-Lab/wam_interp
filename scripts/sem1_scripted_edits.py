@@ -41,6 +41,18 @@ def clips(references, frame_steps):
     return out
 
 
+def load_adapter(args, protocol):
+    """E7's adapter, with the Wan T5 / VAE as the original .pth files (fastwam_idm.sh stages them from HF)."""
+    from wam_interp.models.fastwam.libero_adapter import FastWAMLiberoAdapter
+    from wam_interp.models.fastwam.loader import compose_fastwam_config, load_fastwam
+
+    pilot = protocol["pilot"]
+    cfg = compose_fastwam_config("libero_optional_idm_2cam224_1e-4", pilot["repository_root"],
+                                 overrides=["model.redirect_common_files=false"])
+    model = load_fastwam(cfg, str(args.checkpoint), device=pilot["device"], dtype=pilot["precision"])
+    return FastWAMLiberoAdapter(model, data_config=cfg.data.train, dataset_stats=str(args.dataset_stats))
+
+
 def run_start(adapter, protocol, args, start, folder):
     import e7_scripted_future as E7
     from wam_interp.evaluations.LIBERO.environment import (create_libero_environment, reset_to_initial_state,
@@ -102,7 +114,7 @@ def main():
     args = parser.parse_args()
     protocol = json.loads(args.protocol.read_text())
 
-    adapter = E7.load_adapter(args, protocol)
+    adapter = load_adapter(args, protocol)
     args.output_dir.mkdir(parents=True, exist_ok=True)
     report = {"experiment": "SEM1 slowed and dimmed scripted futures", "protocol": protocol,
               "checkpoint": str(args.checkpoint), "source": E7.source_revision(),

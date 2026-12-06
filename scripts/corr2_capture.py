@@ -69,7 +69,9 @@ def load(model, checkpoint, depth):
         from wam_interp.models.fastwam.libero_adapter import FastWAMLiberoAdapter
         from wam_interp.models.fastwam.loader import compose_fastwam_config, load_fastwam
 
-        cfg = compose_fastwam_config("libero_optional_idm_2cam224_1e-4")  # E7's task config
+        # E7's task config; Wan T5 / VAE as the original .pth files from HF (E7 used ModelScope's converted copies,
+        # ~0.3 MB/s on Futurama; same weights, and SEM1's reproduction check compares against E7)
+        cfg = compose_fastwam_config("libero_optional_idm_2cam224_1e-4", overrides=["model.redirect_common_files=false"])
         adapter = FastWAMLiberoAdapter(load_fastwam(cfg, checkpoint / "libero_optional_idm_2cam224.pt"),
                                        data_config=OmegaConf.to_container(cfg.data.train, resolve=True),
                                        dataset_stats=checkpoint / "libero_optional_idm_2cam224_dataset_stats.json")

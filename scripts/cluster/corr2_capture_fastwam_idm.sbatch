@@ -1,8 +1,8 @@
 #!/bin/bash
 # CORR2 capture (tasks/corr2.md): Fast-WAM Optional IDM (condition idm) on LIBERO-10 with Jiwon's E7 protocol.
 # corr2_capture_fw.sbatch with E7's checkpoint (yuanty/fastwam libero_optional_idm_2cam224, sha256-checked against the
-# E7 reports) and the Wan T5 / VAE / tokenizer as E7's config loads them (redirect_common_files=true: DiffSynth's
-# converted safetensors, from ModelScope, FastWAM's default source), all staged in /dev/shm. --tasks (ID) runs upstream
+# E7 reports) and the Wan T5 / VAE / tokenizer as the original .pth files from HF (redirect_common_files=false; E7 used
+# the converted copies from ModelScope, which is too slow here), all staged in /dev/shm. --tasks (ID) runs upstream
 # LIBERO, as the other CORR2 captures; --variants (OOD) the LIBERO-Plus checkout, as E7 (libero_env.sh). Arguments: the
 # run name, then the capture arguments
 # other than model, checkpoint and output dir:

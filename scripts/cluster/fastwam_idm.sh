@@ -3,11 +3,11 @@
 #   fastwam_idm_download   checkpoint and Wan assets; run in the background while the preflight tests run
 #   fastwam_idm_verify     E7's checkpoint_sha256 and dataset_stats_sha256
 
-# Wan T5 / VAE / tokenizer from ModelScope (FastWAM's default source), as libero_eval.sbatch loads them
-export DIFFSYNTH_DOWNLOAD_SOURCE=modelscope DIFFSYNTH_MODEL_BASE_PATH="$SCRATCH/wan_assets" MODELSCOPE_CACHE="$SCRATCH/ms"
-# Checkpoint (pinned revision: the one benchmark_results/fastwam/libero_10/optional_idm_idm_bf16_published_shift
-# records, whose sha256 is E7's) and Wan assets (unpinned, as E7 loaded them); stalls get retried. The Wan paths and
-# patterns are the ones helpers/io.py looks for before downloading.
+# Wan T5 / VAE / tokenizer: the original files from HF at the revisions longwam's BASE_ASSETS pins (ModelScope, E7's
+# source, ran at 0.2-0.4 MB/s here: job 25772 spent 8623 s downloading). The capture sets model.redirect_common_files=false.
+export DIFFSYNTH_DOWNLOAD_SOURCE=huggingface DIFFSYNTH_MODEL_BASE_PATH="$SCRATCH/wan_assets" MODELSCOPE_CACHE="$SCRATCH/ms"
+# Checkpoint at the pinned revision that benchmark_results/fastwam/libero_10/optional_idm_idm_bf16_published_shift
+# records, whose sha256 is E7's; stalls get retried. The Wan paths are where helpers/io.py looks before downloading.
 REV=8eaceeb24c3cc92ff2a9c9a9d266a4941b836705
 CK="$SCRATCH/checkpoints/fastwam"
 W="$SCRATCH/wan_assets"
@@ -15,12 +15,10 @@ W="$SCRATCH/wan_assets"
 fastwam_idm_download() {
   for i in 1 2 3 4 5; do
     timeout 1800 python -c "from huggingface_hub import snapshot_download as s
-from modelscope import snapshot_download as m
+from wam_interp.models.longwam.loader import BASE_ASSETS
 s('yuanty/fastwam', revision='$REV', local_dir='$CK', allow_patterns=['libero_optional_idm_2cam224.pt', 'libero_optional_idm_2cam224_dataset_stats.json'])
-for repo, pattern in (('DiffSynth-Studio/Wan-Series-Converted-Safetensors', 'models_t5_umt5-xxl-enc-bf16.safetensors'),
-                      ('DiffSynth-Studio/Wan-Series-Converted-Safetensors', 'Wan2.2_VAE.safetensors'),
-                      ('Wan-AI/Wan2.1-T2V-1.3B', 'google/umt5-xxl/*')):
-    m(repo, local_dir='$W/' + repo, allow_file_pattern=pattern)" && return 0
+for repo, asset in BASE_ASSETS.items():
+    s(repo, revision=asset['revision'], local_dir='$W/' + repo, allow_patterns=list(asset['files']))" && return 0
     echo "checkpoint download attempt $i failed"
   done
   return 1

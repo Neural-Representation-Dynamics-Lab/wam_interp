@@ -18,6 +18,10 @@ libero_env() {
     HOME="$SCRATCH" "$SCRATCH/bin/micromamba" list --no-rc -r "$SCRATCH/mamba" -p "$SCRATCH/magick" > "$RESULTS/magick_list.txt"
     export MAGICK_HOME="$SCRATCH/magick"
     "$UV" pip install -q -e ".[$extra,libero_plus]" pytest Pillow h5py  # libero_plus = libero + wand, scikit-image
+    # robosuite's opencv-python loads the node's GLib (2.80) through Qt; the conda libgobject MagickWand needs wants
+    # g_string_copy (GLib 2.86+), so after import cv2 wand cannot load it (magdiag 25889). Headless cv2 has no GLib.
+    CV=$(python -c "import importlib.metadata as m; print(m.version('opencv-python'))")
+    "$UV" pip uninstall -q opencv-python && "$UV" pip install -q "opencv-python-headless==$CV"
     git clone -q --depth 1 --no-checkout https://github.com/sylvestf/LIBERO-plus.git "$SCRATCH/LIBERO-plus"
     PREV=$(python -c "from wam_interp.evaluations.LIBERO_PLUS.config import LIBERO_PLUS_REVISION as r; print(r)")
     git -C "$SCRATCH/LIBERO-plus" fetch -q --depth 1 origin "$PREV"

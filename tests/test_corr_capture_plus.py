@@ -44,7 +44,8 @@ def test_imagemagick_motion_blur():
     from libero.libero.envs.env_wrapper import motion_blur
 
     frame = np.zeros((128, 128, 3), np.uint8)
-    frame[60:68, :, 0] = 255  # colour keeps ImageMagick's PNG in RGB
+    frame[60:68, 60:68, 0] = 255  # colour keeps ImageMagick's PNG in RGB; a square, so any blur angle changes it
+    # (the angle is np.random.uniform(-45, 45): a full-width stripe came back unchanged at a near-zero angle, job 26054)
     out = motion_blur(Image.fromarray(frame), severity=5)
     assert out.shape == frame.shape and not np.array_equal(out, frame)
 

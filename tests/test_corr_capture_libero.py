@@ -40,10 +40,7 @@ class Scripted(FakeAdapter):
         return InferenceResult(actions=actions)
 
 
-def capture(task_id, branch, tmp_path, name):
-    suite = script._get_suite(script.SUITE)
-    task = suite.get_task(task_id)
-    state = script.initial_states_for_task(suite, task_id)[0]
+def capture(task_id, task, state, branch, tmp_path, name):
     config = replace(script.LiberoEvalConfig(task_suite_name=script.SUITE, seed=42, **script.PROTOCOL["lingbot_va"]),
                      max_steps=60)
     adapter = Scripted()
@@ -59,10 +56,16 @@ def capture(task_id, branch, tmp_path, name):
 
 @pytest.mark.parametrize("task_id", [0, 2, 9])
 def test_real_env_capture(tmp_path, task_id):
-    plain, envs, _ = capture(task_id, (0, [], []), tmp_path, "plain")
+    suite = script._get_suite(script.SUITE)
+    check_capture(task_id, suite.get_task(task_id), script.initial_states_for_task(suite, task_id)[0], tmp_path)
+
+
+def check_capture(task_id, task, state, tmp_path):
+    """A scripted 60-step capture with and without branches on the real simulator: files, branching and V5."""
+    plain, envs, _ = capture(task_id, task, state, (0, [], []), tmp_path, "plain")
     for e in envs:
         e.close()
-    cap, envs, stem = capture(task_id, (1, [0], [1]), tmp_path, "branched")
+    cap, envs, stem = capture(task_id, task, state, (1, [0], [1]), tmp_path, "branched")
     env = envs[0]
     side = json.loads(stem.with_suffix(".json").read_text())
     with np.load(stem.with_suffix(".npz"), allow_pickle=True) as z:

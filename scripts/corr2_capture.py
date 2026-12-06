@@ -11,6 +11,10 @@ overlay PNGs. Seed offsets for branches: video range(V), action range(V, V + A),
 
 Faster-WAM: --model fasterwam --checkpoint <dir with step_021700.pt and dataset_stats.json> (hustvl/FasterWAM libero/).
 DEPTH1: --video-denoise-steps k runs k of Faster-WAM's own video denoising steps before the action expert reads it.
+
+OOD: --variants <LIBERO-Plus libero_10 variant ids> instead of --tasks, run in the LIBERO-Plus checkout. Variant id,
+BDDL file, initial states and factor resolve as evaluate_libero_plus does. The json gets suite "libero_plus", task_id =
+the variant id, the variant's bddl_file and instruction, and category = its factor (task_classification.json).
 """
 
 import argparse
@@ -23,12 +27,16 @@ import numpy as np
 from wam_interp.evaluations.LIBERO import LiberoEvalConfig
 from wam_interp.evaluations.LIBERO.environment import create_libero_environment, initial_states_for_task
 from wam_interp.evaluations.LIBERO.runner import _get_suite
+from wam_interp.evaluations.LIBERO_PLUS import LiberoPlusEvalConfig
+from wam_interp.evaluations.LIBERO_PLUS.environment import identify_benchmark, initial_states_for_variant
+from wam_interp.evaluations.LIBERO_PLUS.runner import select_variants
 from wam_interp.evaluations._libero_rollout import _episode_seed, run_libero_episode
 from wam_interp.experiments.corr_capture import (
     Capture, FasterwamImagery, LingbotImagery, align, mae, overlays, projection, unjpg,
 )
 
 SUITE = "libero_10"
+PLUS = "libero_plus"  # json suite of LIBERO-Plus libero_10 variants (OOD)
 PROTOCOL = {
     "lingbot_va": {"num_steps_wait": 5, "max_steps": 796, "camera_resolution": 128, "replan_steps": 16,  # README
                    "action_horizon": 16, "inference_options": {"condition": "video", "num_inference_steps": 20}},
@@ -62,6 +70,19 @@ def load(model, checkpoint, depth):
                           num_video_frames=p["inference_options"]["num_video_frames"],
                           num_inference_steps=p["inference_options"]["num_inference_steps"])
     return adapter, FasterwamImagery(adapter, runner, depth)
+
+
+def tasks(config):
+    """[(suite, task_id, task, initial states, category)] for config.task_ids: libero_10 tasks in ordinary LIBERO, or
+    with a LiberoPlusEvalConfig, LIBERO-Plus libero_10 variants resolved as evaluate_libero_plus does."""
+    if not isinstance(config, LiberoPlusEvalConfig):
+        suite = _get_suite(SUITE)
+        if int(suite.n_tasks) != 10:
+            raise RuntimeError("--tasks runs ordinary LIBERO-10, but the imported libero is LIBERO-Plus")
+        return [(SUITE, t, suite.get_task(t), initial_states_for_task(suite, t), "id") for t in config.task_ids]
+    suite, records, _, _ = identify_benchmark(config)
+    return [(PLUS, v["task_id"], suite.get_task(v["task_id"]), initial_states_for_variant(suite, v["task_id"]),
+             v["category"]) for v in select_variants(suite, records, config)]
 
 
 def episode(adapter, imagine, task, task_id, init, state, seed, branch, config):
@@ -127,7 +148,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--model", choices=tuple(PROTOCOL), required=True)
     parser.add_argument("--checkpoint", type=Path, required=True)
-    parser.add_argument("--tasks", type=int, nargs="+", required=True)
+    which = parser.add_mutually_exclusive_group(required=True)
+    which.add_argument("--tasks", type=int, nargs="+", help="libero_10 task ids (ID, ordinary LIBERO)")
+    which.add_argument("--variants", type=int, nargs="+", help="LIBERO-Plus libero_10 variant ids (OOD)")
     parser.add_argument("--inits", type=int, nargs="+", required=True)
     parser.add_argument("--seed", type=int, required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
@@ -142,16 +165,14 @@ def main():
     branch = (args.branch_every, list(range(args.video_seeds)),
               list(range(args.video_seeds, args.video_seeds + args.action_seeds)))
 
-    config = LiberoEvalConfig(task_suite_name=SUITE, task_ids=tuple(args.tasks), seed=args.seed,
-                              **PROTOCOL[args.model])
+    cls = LiberoEvalConfig if args.tasks else LiberoPlusEvalConfig
+    config = cls(task_suite_name=SUITE, task_ids=tuple(args.tasks or args.variants), seed=args.seed,
+                 **PROTOCOL[args.model])
     config.validate()
     adapter, imagine = load(args.model, args.checkpoint, args.video_denoise_steps)
-    suite = _get_suite(SUITE)
-    for task_id in args.tasks:
-        task = suite.get_task(task_id)
-        states = initial_states_for_task(suite, task_id)
+    for name, task_id, task, states, category in tasks(config):
         for init in args.inits:
-            stem = f"{SUITE}_t{task_id:02d}_i{init:02d}_s{args.seed}"
+            stem = f"{name}_t{task_id:02d}_i{init:02d}_s{args.seed}"
             run = lambda b: episode(adapter, imagine, task, task_id, init, states[init], args.seed, b, config)
             identical = None
             if args.verify_branching:
@@ -164,10 +185,10 @@ def main():
                 if bad:
                     raise RuntimeError(f"{stem}: branching changed the main rollout in {bad}")
                 identical = True
-            meta = {"model": args.model, "suite": SUITE, "task_id": task_id, "bddl_file": task.bddl_file,
+            meta = {"model": args.model, "suite": name, "task_id": task_id, "bddl_file": task.bddl_file,
                     "instruction": task.language, "init_id": init, "seed": args.seed,
                     "replan_steps": config.replan_steps, "action_horizon": config.action_horizon,
-                    "success": bool(result.success), "n_steps": len(cap.rows), "category": "id"}
+                    "success": bool(result.success), "n_steps": len(cap.rows), "category": category}
             if args.video_denoise_steps:
                 meta["video_denoise_steps"] = args.video_denoise_steps
             path = args.output_dir / "episodes" / stem

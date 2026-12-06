@@ -173,15 +173,20 @@ def lingbot(knobs):
     return adapter, FakeImagery(adapter, knobs, SIZE), FakeEnv
 
 
+def fake_sim(monkeypatch, make_env):
+    """Fakes for what needs the simulator: env creation, the camera and exact snapshots."""
+    monkeypatch.setattr(cc, "camera", fake_camera)
+    monkeypatch.setattr(script, "create_libero_environment", lambda task, res, seed: make_env())
+    monkeypatch.setattr(cc, "snapshot_state", lambda env: env.x.copy())
+    monkeypatch.setattr(cc, "restore_state", lambda env, snap: setattr(env, "x", snap.copy()))
+
+
 def run(tmp_path, monkeypatch, knobs=None, branch=(0, [], []), max_steps=60, name="ep", model="lingbot_va",
         parts=lingbot):
     """One PROTOCOL[model] episode through the script's own episode(); returns the capture, the npz and the json."""
     knobs = knobs or {}
     adapter, imagine, env = parts(knobs)
-    monkeypatch.setattr(cc, "camera", fake_camera)
-    monkeypatch.setattr(script, "create_libero_environment", lambda task, res, seed: env(knobs))
-    monkeypatch.setattr(cc, "snapshot_state", lambda env: env.x.copy())
-    monkeypatch.setattr(cc, "restore_state", lambda env, snap: setattr(env, "x", snap.copy()))
+    fake_sim(monkeypatch, lambda: env(knobs))
     task = SimpleNamespace(language=knobs.get("instruction", "put the can in the basket"), bddl_file=BDDL)
     config = replace(script.LiberoEvalConfig(task_suite_name="libero_10", seed=42, **script.PROTOCOL[model]),
                      max_steps=max_steps)
@@ -228,6 +233,52 @@ def test_format_end_to_end(tmp_path, monkeypatch):
         if k == 0:  # frame 0 is the decoded context frame at t0
             assert z["imag_jpg"][i] == z["rt_jpg"][i]
     np.testing.assert_allclose(z["eef_pos"][1:, 0] - z["eef_pos"][:-1, 0], 0.01 * z["action"][:-1, 0], atol=1e-6)
+
+
+VARIANT = ("LIVING_ROOM_SCENE5_put_the_white_mug_on_the_left_plate_and_put_the_yellow_and_white_mug_on_the_right_plate"
+           "_table_25")
+VARIANT_TEXT = "put the white mug on the left plate and put the yellow and white mug on the right plate table 25"
+
+
+def run_main(tmp_path, monkeypatch, *args, suite_size=10):
+    """script.main() on the fakes, 60 steps; ordinary libero_10 has suite_size tasks, LIBERO-Plus has variant 207
+    (Background Textures, as in its pinned task_classification.json)."""
+    monkeypatch.setitem(script.PROTOCOL, "lingbot_va", {**script.PROTOCOL["lingbot_va"], "max_steps": 60})
+    adapter = FakeAdapter({})
+    monkeypatch.setattr(script, "load", lambda model, checkpoint, depth: (adapter, FakeImagery(adapter, {}, SIZE)))
+    task = SimpleNamespace(language="put the can in the basket", bddl_file=BDDL)
+    monkeypatch.setattr(script, "_get_suite", lambda name: SimpleNamespace(n_tasks=suite_size, get_task=lambda i: task))
+    state = np.r_[np.zeros(3), -1.0, np.zeros(9)]  # EEF 1 m in front of the fake camera
+    monkeypatch.setattr(script, "initial_states_for_task", lambda suite, i: [state])
+    variant = SimpleNamespace(name=VARIANT, language=VARIANT_TEXT, bddl_file=VARIANT + ".bddl")
+    plus = SimpleNamespace(n_tasks=2519, get_task={207: variant}.__getitem__)
+    records = [{"id": 208, "name": VARIANT, "category": "Background Textures", "difficulty_level": 2}]
+    monkeypatch.setattr(script, "identify_benchmark", lambda config: (plus, records, None, None))
+    monkeypatch.setattr(script, "initial_states_for_variant", lambda suite, i: [state])
+    fake_sim(monkeypatch, lambda: FakeEnv({}))
+    monkeypatch.setattr(script, "projection", lambda env, cap, steps: {"summary": {  # re-renders in MuJoCo
+        "in_box_frac": 1.0, "median_dist_px": 0.0, "other_flip_in_box_frac": 0.0}})
+    monkeypatch.setattr(sys, "argv", ["corr2_capture.py", "--model", "lingbot_va", "--checkpoint", "-", "--inits", "0",
+                                      "--seed", "42", "--output-dir", str(tmp_path), "--branch-every", "0",
+                                      "--video-seeds", "0", "--action-seeds", "0", *args])
+    script.main()
+    return {p.name: p for p in (tmp_path / "episodes").iterdir()}
+
+
+def test_ood_variant_writes_its_suite_id_bddl_and_factor(tmp_path, monkeypatch):
+    files = run_main(tmp_path / "ood", monkeypatch, "--variants", "207")
+    assert sorted(files) == ["libero_plus_t207_i00_s42.json", "libero_plus_t207_i00_s42.npz"]
+    side = json.loads(files["libero_plus_t207_i00_s42.json"].read_text())
+    assert set(side) == JSON
+    assert {k: side[k] for k in ("suite", "task_id", "bddl_file", "instruction", "init_id", "seed", "category")} == {
+        "suite": "libero_plus", "task_id": 207, "bddl_file": VARIANT + ".bddl", "instruction": VARIANT_TEXT,
+        "init_id": 0, "seed": 42, "category": "Background Textures"}
+    side_id = json.loads(run_main(tmp_path / "id", monkeypatch, "--tasks", "0")["libero_10_t00_i00_s42.json"]
+                         .read_text())
+    assert {k: side_id[k] for k in ("suite", "task_id", "bddl_file", "category")} == {
+        "suite": "libero_10", "task_id": 0, "bddl_file": BDDL, "category": "id"}
+    with pytest.raises(RuntimeError, match="LIBERO-Plus"):  # libero_10 of a LIBERO-Plus install is its variants
+        run_main(tmp_path / "wrong", monkeypatch, "--tasks", "0", suite_size=2519)
 
 
 def test_last_chunk_past_the_end_is_dropped(tmp_path, monkeypatch):

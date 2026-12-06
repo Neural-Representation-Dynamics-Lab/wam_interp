@@ -122,9 +122,9 @@ class FakeAdapter:
         return actions[4:] if self.first else actions
 
 
-class FakeImagery:
+class FakeImagery(cc.LingbotImagery):
     """Imagined frame values depend on the step and the video seed; round trips on the step. Frame 0 is the round
-    trip at t0; the anchored first chunk has 13 frames."""
+    trip at t0; the anchored first chunk has 13 frames. view, finish and the sidecar text are LingBot-VA's."""
     F, offset, fps_mapping = F, list(range(F)), "fake mapping"
 
     def __init__(self, adapter, knobs, size):
@@ -167,24 +167,31 @@ def fake_camera(env, size):
             "world_to_cam": np.diag([1.0, -1.0, -1.0, 1.0]).tolist(), "H": size, "W": size, "flip": "vertical"}
 
 
-def run(tmp_path, monkeypatch, knobs=None, branch=(0, [], []), max_steps=60, name="ep"):
-    """One episode through the script's own episode(); returns the capture and the written npz and json."""
+def lingbot(knobs):
+    """The fake LingBot-VA-like model: adapter, imagery and env class."""
+    adapter = FakeAdapter(knobs)
+    return adapter, FakeImagery(adapter, knobs, SIZE), FakeEnv
+
+
+def run(tmp_path, monkeypatch, knobs=None, branch=(0, [], []), max_steps=60, name="ep", model="lingbot_va",
+        parts=lingbot):
+    """One PROTOCOL[model] episode through the script's own episode(); returns the capture, the npz and the json."""
     knobs = knobs or {}
+    adapter, imagine, env = parts(knobs)
     monkeypatch.setattr(cc, "camera", fake_camera)
-    monkeypatch.setattr(script, "create_libero_environment", lambda task, res, seed: FakeEnv(knobs))
+    monkeypatch.setattr(script, "create_libero_environment", lambda task, res, seed: env(knobs))
     monkeypatch.setattr(cc, "snapshot_state", lambda env: env.x.copy())
     monkeypatch.setattr(cc, "restore_state", lambda env, snap: setattr(env, "x", snap.copy()))
-    adapter = FakeAdapter(knobs)
     task = SimpleNamespace(language=knobs.get("instruction", "put the can in the basket"), bddl_file=BDDL)
-    config = replace(script.LiberoEvalConfig(task_suite_name="libero_10", seed=42, **script.PROTOCOL),
+    config = replace(script.LiberoEvalConfig(task_suite_name="libero_10", seed=42, **script.PROTOCOL[model]),
                      max_steps=max_steps)
     state = np.zeros(13)
     state[7] = knobs.get("init", 0.0)
-    cap, result, _, _ = script.episode(adapter, FakeImagery(adapter, knobs, SIZE), task, 0, 0, state, 42, branch,
-                                       config)
-    meta = {"model": "fake", "suite": "libero_10", "task_id": 0, "bddl_file": task.bddl_file,
-            "instruction": task.language, "init_id": 0, "seed": 42, "replan_steps": 16, "action_horizon": 16,
-            "success": bool(result.success), "n_steps": len(cap.rows), "category": "id"}
+    cap, result, _, _ = script.episode(adapter, imagine, task, 0, 0, state, 42, branch, config)
+    meta = {"model": model, "suite": "libero_10", "task_id": 0, "bddl_file": task.bddl_file,
+            "instruction": task.language, "init_id": 0, "seed": 42, "replan_steps": config.replan_steps,
+            "action_horizon": config.action_horizon, "success": bool(result.success), "n_steps": len(cap.rows),
+            "category": "id"}
     stem = tmp_path / name / "episodes" / "libero_10_t00_i00_s42"
     cap.write(stem, meta)
     with np.load(stem.with_suffix(".npz"), allow_pickle=True) as z:

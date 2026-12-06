@@ -3,16 +3,16 @@
 Format: tasks/corr2.md "Capture format" and "Format addendum 2026-12-05". Step t is the observation after t policy
 actions; t = 0 is the first planned observation, after warm-up. The per-step arrays have T = n_steps rows (step 0
 included); action[t] is applied at step t, so action[T - 1] is NaN. Chunk c is planned at step t0[c] and imagined
-frame k depicts step imag_t[c, k] = t0[c] + k, k = 0..F-1; frame 0 is the decoded context frame at t0. real_jpg and
-rt_jpg hold the executed frame and its VAE round trip at the same step. Frames are agentview JPEGs at the model
-resolution, in the orientation the env renders. Not saved: the first chunk (anchored on the init frame, it covers
-only 12 steps) and a final chunk that depicts steps past T - 1. Camera: p = K @ (world_to_cam @ [x, 1])[:3];
-(col, row) = p[:2] / p[2] has pixel centres at integers in the OpenCV pinhole image, and flip "vertical" means the
-stored row is H - 1 - row.
+frame k depicts step imag_t[c, k] = t0[c] + offset[k], k = 0..F-1; frame 0 is the decoded context frame at t0.
+real_jpg and rt_jpg hold the executed frame and its VAE round trip at the same step. Frames are agentview JPEGs at
+the model resolution (imagery.view), in the orientation the env renders. Not saved: LingBot-VA's first chunk
+(anchored on the init frame, it covers only 12 steps) and a final chunk that depicts steps past T - 1. Camera:
+p = K @ (world_to_cam @ [x, 1])[:3]; (col, row) = p[:2] / p[2] has pixel centres at integers in the OpenCV pinhole
+image, and flip "vertical" means the stored row is H - 1 - row.
 
 Branches (A2): at every branch_every-th saved chunk, each (video seed, action seed) pair is predicted from the same
-model state and executed open loop in a second env restored to the chunk's sim state; the main rollout continues
-unchanged. br_* arrays hold them at the steps imag_t[br_c].
+model state and executed open loop in the main env from an exact snapshot of the chunk's state, which is restored
+afterwards; the main rollout continues unchanged. br_* arrays hold them at the steps imag_t[br_c].
 """
 
 import io
@@ -75,8 +75,8 @@ def project(cam, xyz):
     return uv
 
 
-def truth(env, obs):
-    """Sim truth at one step; obs is the EnvironmentObservation the env just returned."""
+def truth(env, obs, view):
+    """Sim truth at one step; obs is the EnvironmentObservation the env just returned, view the imagery's."""
     e = env.env
     return {"eef_pos": np.asarray(obs.state["eef_position"], np.float32),
             "gripper_qpos": np.asarray(obs.state["gripper_position"], np.float32),
@@ -84,7 +84,7 @@ def truth(env, obs):
                                  for n in env.obj_of_interest]).astype(np.float32),  # [K, 3]
             "pred": np.array([bool(e._eval_predicate(s)) for s in e.parsed_problem["goal_state"]]),  # [P]
             "sim_state": np.asarray(env.get_sim_state(), np.float64),
-            "frame": np.array(obs.cameras["agentview"], copy=True)}
+            "frame": view(obs.cameras["agentview"])}
 
 
 class Capture:
@@ -107,20 +107,23 @@ class Capture:
         return out
 
     def _record(self, obs, success):
-        row = truth(self.env, obs)
+        row = truth(self.env, obs, self.imagine.view)
         if row["pred"].all() != success:
             raise RuntimeError(f"LIBERO success {success} disagrees with its goal conjuncts {row['pred']}")
         self.rows.append(row)
+        self.obs.append(obs)  # the main rollout's observations, for round trips made after the episode
 
     def begin_episode(self, observation):
-        self.adapter.begin_episode(observation)
+        if hasattr(self.adapter, "begin_episode"):  # optional, as in run_libero_episode; Faster-WAM keeps no state
+            self.adapter.begin_episode(observation)
         self.imagine.reset()
-        self.cam = camera(self.env, observation.cameras["agentview"].shape[0])
-        self.rows = []
+        self.rows, self.obs = [], []
         self._record(observation, self.env.check_success())
+        self.cam = camera(self.env, self.rows[0]["frame"].shape[0])  # the saved frames' (model) resolution
 
     def observe_step(self, observation, action):
-        self.adapter.observe_step(observation, action)
+        if hasattr(self.adapter, "observe_step"):
+            self.adapter.observe_step(observation, action)
 
     def inference_defaults(self):
         return self.adapter.inference_defaults()
@@ -136,12 +139,13 @@ class Capture:
         if not np.array_equal(self.imagine.seen(request), self.rows[t0]["frame"]):  # V3
             raise RuntimeError(f"The model's input at step {t0} is not the recorded frame")
         start = perf_counter()
-        n = len(self.chunks)
-        if self.branch_every and n and (n - 1) % self.branch_every == 0:  # chunk 0 is never saved
+        n = len(self.chunks) - self.imagine.saved_from  # this chunk's index among the saved ones
+        if self.branch_every and n >= 0 and n % self.branch_every == 0:
             rng = rng_snapshot()
             for v in self.video_seeds:
                 for a in self.action_seeds:
-                    self._branch(request, n, t0, request.seed + BRANCH_SEED + v, request.seed + BRANCH_SEED + a)
+                    self._branch(request, len(self.chunks), t0, request.seed + BRANCH_SEED + v,
+                                 request.seed + BRANCH_SEED + a)
             rng_restore(rng)
         synchronize_adapter(self.adapter)
         mid = perf_counter()
@@ -166,25 +170,27 @@ class Capture:
         # observable state), then restore: re-setting sim_state alone left a 4-8 mm drift (smoke 25244).
         snap = snapshot_state(self.env)
         rows = [self.rows[t0]]
+        commands = commands[:self.imagine.offset[-1]]  # the chunk's executed part, as in the main rollout
         for command in commands:
-            rows.append(truth(self.env, step_libero(self.env, command, instruction=prompt, metadata={}).observation))
+            rows.append(truth(self.env, step_libero(self.env, command, instruction=prompt, metadata={}).observation,
+                              self.imagine.view))
         restore_state(self.env, snap)
         self.branches.append({"c": n, "t0": t0, "video_seed": video_seed, "action_seed": action_seed, "frames": frames,
-                              "steps": steps, "rows": rows, "actions": np.asarray(commands, np.float32)})
+                              "steps": steps, "rows": [rows[k] for k in self.imagine.offset],
+                              "actions": np.asarray(commands, np.float32)})
 
     def finish(self):
-        """After the episode: a last chunk that ran to its end was never encoded by the model; encode it for rt_jpg."""
-        if self.chunks[-1]["steps"][-1] == len(self.rows) - 1 and len(self.imagine.recon) < len(self.rows):
-            self.imagine.flush(self.adapter._frames)
+        """After the episode: the round trips the imagery has not made during it."""
+        self.imagine.finish(self)
 
     def saved(self):
-        """Indices of the chunks written: F frames (not the anchored first chunk), none past the last step."""
+        """Indices of the chunks written: F frames (not LingBot-VA's anchored first chunk), none past the last step."""
         return [i for i, c in enumerate(self.chunks) if len(c["steps"]) == self.imagine.F and
                 c["steps"][-1] < len(self.rows)]
 
     def arrays(self):
         """The npz contents. V10: imagined, executed and round-trip frames are all taken at imag_t."""
-        T, F, H = len(self.rows), self.imagine.F, self.adapter.action_horizon
+        T, F, H = len(self.rows), self.imagine.F, self.imagine.offset[-1]
         keep = self.saved()
         chunks = [self.chunks[i] for i in keep]
         out = {k: np.stack([r[k] for r in self.rows]) for k in (*STEP_KEYS, "sim_state")}
@@ -222,8 +228,7 @@ class Capture:
                 "camera": self.cam,
                 "imagined": {"fps_mapping": self.imagine.fps_mapping, "frames_per_chunk": self.imagine.F,
                              "offset": self.imagine.offset},
-                "round_trip": "rt_jpg: the executed frame at imag_t encoded and decoded by the model's VAE in the "
-                              "same causal stream (a last chunk run to its end is encoded after the episode)",
+                "round_trip": self.imagine.round_trip,
                 "dropped_first_chunk": 0 not in self.saved(),
                 "dropped_last_chunk": bool(self.chunks[-1]["steps"][-1] > len(self.rows) - 1),
                 "branch": None}
@@ -233,10 +238,12 @@ class Capture:
                 "video_seeds": [int(v) for v in self.video_seeds], "action_seeds": [int(a) for a in self.action_seeds],
                 "description": "At saved chunks c with c % every == 0, for each (video, action) seed offset pair, "
                                "the model predicts from the same state with request seed + seed_offset + offset for "
-                               "the video and the action noise; the chunk runs open loop in a second env restored "
-                               "to sim_state[t0[c]]. br_c [B] chunk index, br_vseed / br_aseed [B], br_imag_jpg / "
-                               "br_real_jpg [B*F], br_eef_pos / br_gripper_qpos / br_obj_pos / br_pred [B, F, ...] "
-                               "at the steps imag_t[br_c]. The main rollout's vseed = aseed (coupled)."}
+                               "the video and the action noise; the chunk's executed part (imag_t[c, -1] - t0[c] "
+                               "actions) runs open loop in the main env from an exact snapshot of its state at t0[c] "
+                               "(snapshot_state), which is restored afterwards. br_c [B] chunk index, br_vseed / "
+                               "br_aseed [B], br_imag_jpg / br_real_jpg [B*F], br_eef_pos / br_gripper_qpos / "
+                               "br_obj_pos / br_pred [B, F, ...] at the steps imag_t[br_c]. The main rollout's "
+                               "vseed = aseed (coupled)."}
         return side
 
     def write(self, stem, meta):
@@ -256,10 +263,14 @@ class LingbotImagery:
     """
     F = 17
     offset = list(range(17))
+    saved_from = 1  # the anchored first chunk is never saved
     fps_mapping = ("Decoded video runs at the control rate: imag_t = t0 + offset. Frame 0 is the decoded context "
                    "frame at t0 (the model's cached real latent); predicted latent j of a chunk decodes to the "
                    "observations after actions 4j+1..4j+4, frames 4j+1..4j+4, so latent ends are offsets 4, 8, 12, "
                    "16. The first chunk (latent 0 is the observed anchor, 12 actions follow) is not saved.")
+    round_trip = ("rt_jpg: the executed frame at imag_t encoded and decoded by the model's VAE in the same causal "
+                  "stream (a last chunk run to its end is encoded after the episode)")
+    v3 = "imagine.seen(request) == recorded frame at t0, every prediction"
 
     def __init__(self, rt):
         import torch
@@ -301,6 +312,11 @@ class LingbotImagery:
         rgb = ((video[0].float() + 1) * 127.5).round().byte()
         return rearrange(rgb, "c t h w -> t h w c").flip(1).cpu().numpy()  # the model sees env frames flipped
 
+    @staticmethod
+    def view(frame):
+        """The env frame as saved: the model takes it at the env resolution."""
+        return np.array(frame, copy=True)
+
     def seen(self, request):
         """The agentview frame the model was given, as uint8 in env orientation."""
         rgb = ((request.observation.image[0].float() + 1) * 127.5).round().byte()  # [3, H, W]
@@ -340,11 +356,114 @@ class LingbotImagery:
                 self.recon.extend(self.decode(z))
         self.real = []
 
+    def finish(self, cap):
+        """A last chunk that ran to its end was never encoded by the model; encode it for rt_jpg."""
+        if cap.chunks[-1]["steps"][-1] == len(cap.rows) - 1 and len(self.recon) < len(cap.rows):
+            self.flush(cap.adapter._frames)
+
+
+class FasterwamImagery:
+    """Faster-WAM's imagined future: the one-step clean estimate x0 of its one-pass video, decoded by its VAE.
+
+    It replaces the adapter's predict_action with FutureRunner, which re-runs infer_action_one_pass_future_cache
+    from the model's components and seeds the video noise (request.seed) apart from the action noise (action_seed).
+    The main rollout couples them; its first prediction per episode is checked bit for bit against the adapter's
+    native call. The model sees each camera rotated 180 degrees and resized, agentview | wrist side by side.
+    """
+    F = 5
+    offset = [0, 4, 8, 12, 16]
+    saved_from = 0
+    fps_mapping = ("Decoded video frame k depicts imag_t = t0 + 4k: Faster-WAM's LIBERO data config samples "
+                   "num_frames = 33 control-rate frames per clip and keeps every action_video_freq_ratio = 4th as "
+                   "video, so its num_video_frames = 9 frames are steps t0, t0+4, ..., t0+32 of its action_horizon = "
+                   "32 chunk. Frame 0 is the VAE decode of the model's own encoding of its input at t0; Wan2.2 VAE "
+                   "latent 1 holds frames 1-4 (t0+4..t0+16), latent 2 frames 5-8. Frames 0-4 are kept: the chunk "
+                   "executes 16 actions before the next replan. Each frame is the one-step clean estimate "
+                   "x0 = x_sigma - sigma * v of the one-pass future at the first video timestep, not a fully "
+                   "denoised video. Every chunk is saved, the first included.")
+    round_trip = ("rt_jpg: the model's input at imag_t (adapter.prepare_observation of the executed observation: each "
+                  "camera rotated 180 degrees and bilinear-resized to the model's 224 px, agentview | wrist side by "
+                  "side, bf16) encoded alone as one frame by the Wan2.2 VAE, as the model encodes its current image "
+                  "(so rt at t0 is imagined frame 0), then decoded; the agentview half, rotated back. Made after the "
+                  "episode, for the saved steps only.")
+    v3 = ("imagine.seen(request) == recorded frame at t0, every prediction, at the model resolution: the agentview "
+          "half of the model's bf16 input (inverted exactly to uint8, rotated back) against the recorded agentview "
+          "passed through the adapter's own rotate + resize (imagine.view); the 256 px env frame itself cannot equal "
+          "a 224 px input")
+
+    def __init__(self, adapter, runner):
+        t = adapter.transforms
+        d, stride = t.data_config, t.data_config["action_video_freq_ratio"]  # control steps per video frame
+        if (t.num_cameras, t.concat_multi_camera, runner.action_horizon, runner.num_video_frames, self.offset) != (
+                2, "horizontal", d["num_frames"] - 1, (d["num_frames"] - 1) // stride + 1,
+                list(range(0, stride * self.F, stride))):
+            raise ValueError("The model's camera layout or video frame <-> step mapping is not this imagery's")
+        self.adapter, self.runner = adapter, runner
+        adapter.predict_action = self.predict  # shadows the native method on this instance
+
+    def reset(self):
+        self.x0, self.checked, self.recon = None, False, []
+
+    def predict(self, request, action_seed=None):
+        """request.seed seeds the future noise; action_seed the action noise (None: request.seed, as natively)."""
+        import torch
+
+        from wam_interp.experiments.fasterwam_future import VideoSource
+        from wam_interp.types import InferenceResult
+
+        r = self.runner
+        if (request.condition, request.action_horizon, request.num_video_frames, request.num_inference_steps,
+                request.rand_device, request.sigma_shift, request.tiled) != (
+                "one_pass_future_cache", r.action_horizon, r.num_video_frames, r.num_inference_steps, r.rand_device,
+                r.sigma_shift, False):
+            raise ValueError("The request's inference settings differ from the FutureRunner's")
+        out = r.run(request.observation, seed=request.seed if action_seed is None else action_seed,
+                    source=VideoSource(seed=request.seed), want_x0=True)
+        if action_seed is None and not self.checked:  # the episode's first main prediction
+            native = type(self.adapter).predict_action(self.adapter, request).actions
+            if not torch.equal(out.actions, native):
+                raise RuntimeError("FutureRunner does not reproduce Faster-WAM's native one-pass prediction")
+            self.checked = True
+        self.x0 = out.x0  # [1, C, 3, h, w]
+        return InferenceResult(actions=out.actions)
+
+    @staticmethod
+    def _agentview(video):
+        """[n, H, 2W, 3] model-layout frames -> [n, H, W, 3] agentview in env orientation."""
+        left = video[:, :, :video.shape[2] // 2]  # agentview | wrist
+        return np.ascontiguousarray(left[:, ::-1, ::-1])  # undo the 180-degree rotation
+
+    def view(self, frame):
+        """The env agentview frame as the model gets it (rotated, resized), rotated back: the model's resolution."""
+        from wam_interp.models.fastwam.libero_adapter import _center_crop_resize, _rotate_180
+
+        _, h, w = self.adapter.transforms.image_meta[0]["shape"]
+        return _rotate_180(_center_crop_resize(_rotate_180(frame), width=w, height=h))
+
+    def seen(self, request):
+        """The agentview half of the model's input as uint8 (exact from bf16), in env orientation."""
+        rgb = ((request.observation.image[0].float() + 1) * 127.5).round().byte()  # [3, H, 2W]
+        return self._agentview(rearrange(rgb, "c h w -> 1 h w c").cpu().numpy())[0]
+
+    def chunk(self, t0):
+        video = self.runner.decode(self.x0)  # [9, H, 2W, 3]; video frame k is step t0 + 4k
+        return self._agentview(video[:self.F]), t0 + np.array(self.offset)
+
+    def finish(self, cap):
+        """Round trips at the saved steps (see round_trip); other steps stay None."""
+        import torch
+
+        self.recon = [None] * len(cap.rows)
+        with torch.inference_mode():
+            for s in sorted({int(s) for i in cap.saved() for s in cap.chunks[i]["steps"]}):
+                z = self.runner.first_frame_latents(cap.adapter.prepare_observation(cap.obs[s]))  # [1, C, 1, h, w]
+                self.recon[s] = self._agentview(self.runner.decode(z))[0]
+
 
 def align(cap):
     """G-align (A4, V7): per chunk, the step offset that minimizes frame error against the executed frames."""
     real = [r["frame"] for r in cap.rows]
-    recon, T, H = cap.imagine.recon, len(real), cap.adapter.action_horizon
+    recon, T, H = cap.imagine.recon, len(real), cap.imagine.offset[-1]
     px = project(cap.cam, np.stack([r["eef_pos"] for r in cap.rows]))  # [T, 2]
     lags = np.arange(-8, 9)
     rows = []
@@ -397,7 +516,8 @@ def projection(env, cap, steps):
         geoms = object_geometry_ids(model, model.body_name2id("gripper0_right_gripper"))
         seg = env.sim.render(camera_name=cam["name"], height=cam["H"], width=cam["W"], segmentation=True)[::c]
         rc = np.argwhere((seg[..., 0] == int(mujoco.mjtObj.mjOBJ_GEOM)) & np.isin(seg[..., 1], geoms))  # [N, 2]
-        out = {"t": int(t), "mask_px": len(rc), "rerender_mae": mae(raw["agentview_image"], row["frame"]),
+        out = {"t": int(t), "mask_px": len(rc),
+               "rerender_mae": mae(cap.imagine.view(raw["agentview_image"]), row["frame"]),
                "eef_err_m": float(np.abs(raw["robot0_eef_pos"] - row["eef_pos"]).max())}
         for name, cm in (("", cam), ("other_flip_", other)):
             col, r = project(cm, row["eef_pos"][None])[0]

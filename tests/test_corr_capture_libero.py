@@ -13,7 +13,7 @@ from test_corr_capture import NPZ, FakeAdapter, FakeImagery, script  # noqa: E40
 from wam_interp.experiments import corr_capture as cc  # noqa: E402
 from wam_interp.types import InferenceResult  # noqa: E402
 
-RES = script.PROTOCOL["camera_resolution"]
+RES = script.PROTOCOL["lingbot_va"]["camera_resolution"]
 
 
 class Scripted(FakeAdapter):
@@ -44,7 +44,8 @@ def capture(task_id, branch, tmp_path, name):
     suite = script._get_suite(script.SUITE)
     task = suite.get_task(task_id)
     state = script.initial_states_for_task(suite, task_id)[0]
-    config = replace(script.LiberoEvalConfig(task_suite_name=script.SUITE, seed=42, **script.PROTOCOL), max_steps=60)
+    config = replace(script.LiberoEvalConfig(task_suite_name=script.SUITE, seed=42, **script.PROTOCOL["lingbot_va"]),
+                     max_steps=60)
     adapter = Scripted()
     cap, result, _, envs = script.episode(adapter, FakeImagery(adapter, {}, RES), task, task_id, 0, state, 42,
                                           branch, config)

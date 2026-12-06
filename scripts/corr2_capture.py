@@ -1,4 +1,4 @@
-"""CORR2 capture: LingBot-VA closed loop on LIBERO-10 with imagined and executed frames at every replan.
+"""CORR2 capture: LingBot-VA or Faster-WAM closed loop on LIBERO-10 with imagined and executed frames at every replan.
 
 Format and timing rules are in tasks/corr2.md ("Capture format", A2, A4) and the corr_capture module docstring.
 Writes OUT/episodes/<stem>.npz|json, and OUT/check/<stem>.json (G-align, EEF projection, V3, timing, size) with three
@@ -8,6 +8,8 @@ overlay PNGs. Seed offsets for branches: video range(V), action range(V, V + A),
     python scripts/corr2_capture.py --model lingbot_va --checkpoint checkpoints/lingbot_va/libero_long \\
         --tasks 0 --inits 0 --seed 42 --output-dir results/corr2/smoke \\
         --branch-every 1 --video-seeds 4 --action-seeds 2 --verify-branching
+
+Faster-WAM: --model fasterwam --checkpoint <dir with step_021700.pt and dataset_stats.json> (hustvl/FasterWAM libero/).
 """
 
 import argparse
@@ -21,21 +23,42 @@ from wam_interp.evaluations.LIBERO import LiberoEvalConfig
 from wam_interp.evaluations.LIBERO.environment import create_libero_environment, initial_states_for_task
 from wam_interp.evaluations.LIBERO.runner import _get_suite
 from wam_interp.evaluations._libero_rollout import _episode_seed, run_libero_episode
-from wam_interp.experiments.corr_capture import Capture, LingbotImagery, align, mae, overlays, projection, unjpg
+from wam_interp.experiments.corr_capture import (
+    Capture, FasterwamImagery, LingbotImagery, align, mae, overlays, projection, unjpg,
+)
 
 SUITE = "libero_10"
-PROTOCOL = {"num_steps_wait": 5, "max_steps": 796, "camera_resolution": 128, "replan_steps": 16,
-            "action_horizon": 16, "inference_options": {"condition": "video", "num_inference_steps": 20}}  # README
+PROTOCOL = {
+    "lingbot_va": {"num_steps_wait": 5, "max_steps": 796, "camera_resolution": 128, "replan_steps": 16,  # README
+                   "action_horizon": 16, "inference_options": {"condition": "video", "num_inference_steps": 20}},
+    # DREAM3 (tasks/scripts/submit_dream3.sh): fasterwam_kv_sweep.py defaults, --prefix-steps 16, libero_10 max 700
+    "fasterwam": {"num_steps_wait": 30, "max_steps": 700, "camera_resolution": 256, "replan_steps": 16,
+                  "action_horizon": 32, "inference_options": {"condition": "one_pass_future_cache",
+                                                              "num_inference_steps": 10, "num_video_frames": 9}},
+}
 
 
 def load(model, checkpoint):
-    if model != "lingbot_va":
-        raise ValueError(f"No capture path for {model}")
-    from wam_interp.models.lingbot_va.libero_adapter import LingBotVALiberoAdapter
-    from wam_interp.models.lingbot_va.loader import load_lingbot_va
+    if model == "lingbot_va":
+        from wam_interp.models.lingbot_va.libero_adapter import LingBotVALiberoAdapter
+        from wam_interp.models.lingbot_va.loader import load_lingbot_va
 
-    adapter = LingBotVALiberoAdapter(load_lingbot_va(checkpoint_dir=checkpoint))
-    return adapter, LingbotImagery(adapter.model)
+        adapter = LingBotVALiberoAdapter(load_lingbot_va(checkpoint_dir=checkpoint))
+        return adapter, LingbotImagery(adapter.model)
+    from omegaconf import OmegaConf
+    from wam_interp.experiments.fasterwam_future import FutureRunner
+    from wam_interp.models.fasterwam.libero_adapter import FasterWAMLiberoAdapter
+    from wam_interp.models.fasterwam.loader import compose_fasterwam_config, load_fasterwam
+
+    cfg = compose_fasterwam_config(overrides=["model.redirect_common_files=false"])  # Wan T5 / VAE from HF (--wan-hf)
+    adapter = FasterWAMLiberoAdapter(load_fasterwam(cfg, checkpoint / "step_021700.pt"),
+                                     data_config=OmegaConf.to_container(cfg.data.train, resolve=True),
+                                     dataset_stats=checkpoint / "dataset_stats.json")
+    p = PROTOCOL[model]
+    runner = FutureRunner(adapter.model, action_horizon=p["action_horizon"],
+                          num_video_frames=p["inference_options"]["num_video_frames"],
+                          num_inference_steps=p["inference_options"]["num_inference_steps"])
+    return adapter, FasterwamImagery(adapter, runner)
 
 
 def episode(adapter, imagine, task, task_id, init, state, seed, branch, config):
@@ -80,9 +103,11 @@ def checks(cap, arrays, env, wall, files):
     chunks = cap.chunks
     t0 = [c["t0"] for c in chunks]
     return {
-        "v3": {"asserted": "imagine.seen(request) == recorded frame at t0, every prediction",
+        "v3": {"asserted": cap.imagine.v3,
                "saved_jpeg_vs_model_input_max_mae": max(mae(unjpg(jpg_at[t]), cap.rows[t]["frame"])
                                                         for t in t0 if t in jpg_at)},
+        "frame0_vs_rt_max_mae": max((mae(cap.chunks[i]["frames"][0], cap.imagine.recon[cap.chunks[i]["t0"]])
+                                     for i in cap.saved()), default=None),
         "align": align(cap),
         "projection": projection(env, cap, sorted({*t0, len(cap.rows) - 1})),
         "timing": {"episode_s": wall, "chunks": len(chunks),
@@ -97,7 +122,7 @@ def checks(cap, arrays, env, wall, files):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--model", choices=("lingbot_va",), required=True)
+    parser.add_argument("--model", choices=tuple(PROTOCOL), required=True)
     parser.add_argument("--checkpoint", type=Path, required=True)
     parser.add_argument("--tasks", type=int, nargs="+", required=True)
     parser.add_argument("--inits", type=int, nargs="+", required=True)
@@ -113,7 +138,8 @@ def main():
     branch = (args.branch_every, list(range(args.video_seeds)),
               list(range(args.video_seeds, args.video_seeds + args.action_seeds)))
 
-    config = LiberoEvalConfig(task_suite_name=SUITE, task_ids=tuple(args.tasks), seed=args.seed, **PROTOCOL)
+    config = LiberoEvalConfig(task_suite_name=SUITE, task_ids=tuple(args.tasks), seed=args.seed,
+                              **PROTOCOL[args.model])
     config.validate()
     adapter, imagine = load(args.model, args.checkpoint)
     suite = _get_suite(SUITE)

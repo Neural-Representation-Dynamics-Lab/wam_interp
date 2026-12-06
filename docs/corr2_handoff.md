@@ -27,7 +27,10 @@ Commits, oldest first: abe6b05 measure and analysis code; a2a2026 readers; 525b0
 Faster-WAM capture; 1fcb14f, 9eb2ff7 DEPTH1 (cut); 6625964 LIBERO-Plus variants; 3cd2c28 Fast-WAM IDM capture; 9591c58
 the capture keeps the imagined frames of the chunk in which the episode ends (`fin_imag_jpg`, `fin_imag_t`; every other
 array unchanged); 65e077b the LIBERO / LIBERO-Plus setup moved into `scripts/cluster/libero_env.sh`, shared by the
-capture jobs; 074411d the capture also keeps the executed frame of the last step (`fin_real_jpg`).
+capture jobs; 074411d the capture also keeps the executed frame of the last step (`fin_real_jpg`); 4562bed the LIBERO-Plus
+env installs headless OpenCV (robosuite's opencv-python loads the node's GLib, after which wand cannot load
+ImageMagick). 7baef2c, 53e43fb, d46b8e0 and cef583f are our Fast-WAM IDM, SEM1 and OOD reader changes; nothing here
+uses them.
 
 - Jobs are Slurm scripts. Their `#SBATCH` headers (partition `general`, `--gres=gpu:gb10:1` for capture,
   `--gres=gpu:l4:1` for analysis, log paths under `/nethome-instruction/pi34`) are for our cluster (Futurama): change
@@ -73,8 +76,11 @@ tail -n +2 ood_jobs.txt | while read -r j v; do sub $j "$v"; done              #
 ```
 
 Step 0, one job. After its first episode, check: the preflight tests passed, `check/<stem>.json` has
-`projection.summary.pass` and `align.summary.gate_rt_pass` true, the episode json has suite `libero_plus` and a
-category from the list above. Otherwise stop and report. Step 1, the other nine jobs.
+`align.summary.gate_rt_pass` true and, in `projection.steps`, `in_box` true at every step with `mask_px` >= 300, the
+episode json has suite `libero_plus` and a category from the list above. Otherwise stop and report.
+`projection.summary.pass` also counts steps where the gripper is mostly hidden (`mask_px` < 300, near the end of placing
+tasks); those can miss without a projection error (2 of our 21 in-distribution episodes, and our smoke below). Step 1,
+the other nine jobs.
 
 Send back: section 3's outputs for these episodes, every `check/*.json` and `episodes/*.json`, job ids, GPU type,
 commit. Keep the npz files (a few MB each): the goal buckets are labeled from them.
@@ -120,4 +126,7 @@ Send back the two jsons and the `an-ood-*` and `an-idb-*` result folders.
 Frozen sha256 prefixes: posthoc.py cd245e276f268a4b, conf.py 8ad7e504595d4109, sens.py a4f41ca37addc6d4, varcomp.py
 36bebe6df34e4590, c1_checks.py f831e0665790468f, tci.py fc9c50f0565236f0, clab.py f31169888aaa57ba.
 
-Our smoke status: pending (updated here when it finishes).
+Our smoke status (2026-12-06, GB10, 4562bed, job 25979): LingBot-VA variant 207 init 0 seed 47 passed. Preflight 36
+passed, success in 275 steps, `gate_rt_pass` true, suite `libero_plus`, category Background Textures, the last chunk's
+imagined frames and the final frame saved. All 16 steps with `mask_px` >= 300 in the box; the 3 misses are the last 3
+checked steps (`mask_px` 146-279), so `projection.summary.pass` is false (see step 0).

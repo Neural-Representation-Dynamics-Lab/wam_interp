@@ -1,0 +1,259 @@
+"""Roadmap E7 rescue arm: give Fast-WAM the future of a successful rollout of the same variant.
+
+Closed loop on LIBERO-Plus variants as in e7_fastwam_normal.py. Each variant has one source, a rollout of the
+same variant that succeeded under another seed (--sources maps variant to rollout file). At every call the
+current simulator state is matched to the nearest source state after warm-up, by end-effector, gripper joint
+and object positions. The source states at Fast-WAM's nine frame offsets from there (0 to 32 steps, clamped
+at its last state) are rendered in a second copy of the scene with the variant's sensor noise, frame zero is
+set to the current observation, and the clip's VAE latents replace the generated future before the action
+expert reads it.
+
+--future native builds the same clips but keeps the generated future, so its episodes must equal the normal
+run's. The scene copy renders in its own GL context and draws its noise from its own numpy state; the live
+episode's context and numpy state are restored after every use.
+
+    python scripts/e7_fastwam_rescue.py --future rollout --seed 47 --task-ids 9 23 \\
+        --sources results/e7_rescue/sources.json --output-dir results/e7_rescue \\
+        --checkpoint checkpoints/fastwam/libero_optional_idm_2cam224.pt \\
+        --dataset-stats checkpoints/fastwam/libero_optional_idm_2cam224_dataset_stats.json
+"""
+
+import argparse
+import json
+from contextlib import contextmanager
+from pathlib import Path
+from types import SimpleNamespace
+
+import numpy as np
+import torch
+
+import e7_future_ablation as e7
+import wam_interp.evaluations.LIBERO_PLUS.runner as plus_runner
+from e7_fastwam_normal import TASK, RolloutRecorder, load_adapter
+from wam_interp.evaluations._libero_rollout import _episode_seed
+from wam_interp.evaluations.LIBERO.environment import create_libero_environment
+from wam_interp.evaluations.LIBERO_PLUS import LiberoPlusEvalConfig, evaluate_libero_plus
+from wam_interp.evaluations.LIBERO_PLUS.environment import identify_benchmark
+from wam_interp.evaluations.provenance import file_hash
+from wam_interp.experiments.futures import capture_future
+from wam_interp.experiments.simulator_video import encode_reference_video, paired_camera_clip
+
+FRAME_STEPS = tuple(range(0, 33, 4))  # Fast-WAM's nine video frames over a 32-step chunk
+
+
+@contextmanager
+def own_numpy_state():
+    """LIBERO-Plus seeds and draws its sensor noise from the global numpy state."""
+    state = np.random.get_state()
+    try:
+        yield
+    finally:
+        np.random.set_state(state)
+
+
+def positions(env):
+    """End-effector, gripper joint and object positions in the current simulator data, in metres."""
+    inner = env.env
+    data, robot = inner.sim.data, inner.robots[0]
+    parts = [data.site_xpos[robot.eef_site_id], data.qpos[robot._ref_gripper_joint_pos_indexes]]
+    parts += [data.body_xpos[inner.obj_body_id[name]] for name in inner.objects_dict]
+    return np.concatenate(parts)
+
+
+def sensor_noise(env, image):
+    """The wrapper's own step() perturbation, run on one agentview image."""
+    if not env.noise:
+        return image
+    frame = SimpleNamespace(step=lambda action: ({"agentview_image": image},))
+    return type(env).step(SimpleNamespace(noise=env.noise, env=frame), None)[0]["agentview_image"]
+
+
+def gl_context(env):
+    return env.env.sim._render_context_offscreen.gl_ctx
+
+
+class SceneCopy:
+    """A second simulator of the live variant, created and reset the way the runner does it."""
+
+    def __init__(self, live, task, resolution, env_seed, episode_seed):
+        self.live = live
+        with own_numpy_state():
+            self.env = create_libero_environment(task, resolution, env_seed)
+            self.env.seed(episode_seed)
+            self.env.reset()
+        gl_context(self.live).make_current()
+
+    def features(self, state):
+        sim = self.env.env.sim
+        sim.set_state_from_flattened(state)
+        sim.forward()
+        return positions(self.env)
+
+    def render(self, states, noise_seed=None):
+        """Agentview and wrist images of each state; with noise_seed the agentview gets the variant's sensor noise."""
+        gl_context(self.env).make_current()
+        try:
+            with own_numpy_state():
+                if noise_seed is not None:
+                    np.random.seed(noise_seed)
+                frames = []
+                for state in states:
+                    obs = self.env.regenerate_obs_from_state(state)
+                    agentview = obs["agentview_image"].copy()
+                    if noise_seed is not None:
+                        agentview = sensor_noise(self.env, agentview)
+                    frames.append((agentview, obs["robot0_eye_in_hand_image"].copy()))
+                return frames
+        finally:
+            gl_context(self.live).make_current()
+
+    def close(self):
+        self.env.close()
+
+
+class Source:
+    """A successful rollout of the variant and its positions, computed in the scene copy."""
+
+    def __init__(self, path, scene, warmup):
+        self.states = np.load(path)["states"]
+        self.positions = np.stack([scene.features(state) for state in self.states])
+        self.warmup = warmup
+
+    def match(self, here):
+        distance = np.linalg.norm(self.positions[self.warmup:] - here, axis=1)
+        index = int(np.argmin(distance))
+        return self.warmup + index, float(distance[index])
+
+    def frames(self, start):
+        return [min(start + step, len(self.states) - 1) for step in FRAME_STEPS]
+
+
+def encode(model, clip):
+    """Fast-WAM's VAE latents of a nine-frame clip, with the transform of encode_reference_video."""
+    tensor = torch.as_tensor(clip.copy(), device=model.device).permute(3, 0, 1, 2).unsqueeze(0).to(model.torch_dtype)
+    with torch.inference_mode():
+        return model.vae.model.encode(tensor * (2.0 / 255.0) - 1.0, model.vae.scale)
+
+
+class RescuePolicy:
+    """Evaluation adapter that replaces each call's generated future with the source's, or only builds it."""
+
+    def __init__(self, adapter, sources, *, replace_future, base_seed, suite, resolution, warmup):
+        self.adapter, self.sources, self.replace_future = adapter, sources, replace_future
+        self.base_seed, self.suite, self.resolution, self.warmup = base_seed, suite, resolution, warmup
+        self.episode = self.observation = None
+
+    def __getattr__(self, name):
+        if name == "adapter":  # not set yet, e.g. while copying
+            raise AttributeError(name)
+        return getattr(self.adapter, name)
+
+    def start(self, env, task_id, trial_index):
+        self.finish()
+        seeds = (_episode_seed(self.base_seed, task_id, 0), _episode_seed(self.base_seed, task_id, trial_index))
+        scene = SceneCopy(env, self.suite.get_task(task_id), self.resolution, *seeds)
+        self.episode = SimpleNamespace(live=env, scene=scene, source=Source(self.sources[task_id], scene, self.warmup),
+                                       calls=0)
+
+    def check_reset(self, initial_state, observation):
+        """The scene copy must render the reset state exactly as the live simulator did."""
+        (agentview, wrist), = self.episode.scene.render([initial_state])
+        if not (np.array_equal(agentview, observation.cameras["agentview"])
+                and np.array_equal(wrist, observation.cameras["wrist"])):
+            raise RuntimeError("The scene copy renders the reset state differently")
+
+    def finish(self):
+        if self.episode is not None:
+            self.episode.scene.close()
+            self.episode = None
+
+    def prepare_observation(self, observation):
+        self.observation = observation
+        return self.adapter.prepare_observation(observation)
+
+    def predict_action(self, request):
+        episode, model = self.episode, self.adapter.model
+        start, distance = episode.source.match(episode.scene.features(episode.live.get_sim_state()))
+        indices = episode.source.frames(start)
+        rendered = episode.scene.render(episode.source.states[indices[1:]], request.seed % 2**32)
+        cameras = self.observation.cameras
+        clip = paired_camera_clip(np.stack([cameras["agentview"]] + [a for a, _ in rendered]),
+                                  np.stack([cameras["wrist"]] + [w for _, w in rendered]))
+        image = torch.as_tensor(clip[0].copy(), device=model.device).permute(2, 0, 1).unsqueeze(0)
+        if not torch.equal(image.to(model.torch_dtype) * (2.0 / 255.0) - 1.0, request.observation.image):
+            raise RuntimeError("Clip frame zero differs from the policy's observation")
+        donor = encode(model, clip)
+        if episode.calls == 0:
+            reference, _ = encode_reference_video(model, clip, clip[0], donor.float().cpu().numpy())
+            if not np.array_equal(reference["future"][:, :, 1:], donor[:, :, 1:].float().cpu().numpy()):
+                raise RuntimeError("Clip latents differ from encode_reference_video")
+
+        with capture_future(model, donor if self.replace_future else None) as captured:
+            result = self.adapter.predict_action(request)
+        source, generated = donor.cpu(), captured["original"]
+        expected = source if self.replace_future else generated
+        if not torch.equal(captured["used"][:, :, 1:], expected[:, :, 1:]):
+            raise RuntimeError("The future the action expert read is not the intended one")
+        source, generated = source.float(), generated.float()
+        result.metadata["rescue"] = {
+            "source_index": start, "distance_m": distance, "source_frames": indices,
+            "anchor_error": float((source[:, :, :1] - generated[:, :, :1]).abs().max()),
+            "future_abs_diff": float((source[:, :, 1:] - generated[:, :, 1:]).abs().mean())}
+        episode.calls += 1
+        return result
+
+
+class RescueRecorder(RolloutRecorder):
+    """Also hands each episode's simulator to the policy and checks the scene copy at the reset."""
+
+    def __init__(self, directory, seed, policy):
+        super().__init__(directory, seed)
+        self.policy = policy
+
+    def reset(self, env, initial_state, *, instruction, metadata):
+        self.policy.start(env, metadata["task_id"], metadata["trial_index"])
+        observation = super().reset(env, initial_state, instruction=instruction, metadata=metadata)
+        self.policy.check_reset(initial_state, observation)
+        return observation
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--future", choices=("rollout", "native"), required=True)
+    parser.add_argument("--sources", type=Path, required=True, help="JSON mapping variant to source rollout")
+    parser.add_argument("--checkpoint", type=Path, required=True)
+    parser.add_argument("--dataset-stats", type=Path, required=True)
+    parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--seed", type=int, required=True)
+    parser.add_argument("--task-ids", type=int, nargs="+", required=True)
+    args = parser.parse_args()
+    sources = {int(variant): Path(path) for variant, path in json.loads(args.sources.read_text()).items()}
+    missing = [variant for variant in args.task_ids if variant not in sources or not sources[variant].is_file()]
+    if missing:
+        parser.error(f"no source rollout for {missing}")
+
+    adapter = load_adapter(args.checkpoint, args.dataset_stats)
+    suite = identify_benchmark(LiberoPlusEvalConfig(task_suite_name="libero_10"))[0]
+    policy = RescuePolicy(adapter, sources, replace_future=args.future == "rollout", base_seed=args.seed,
+                          suite=suite, resolution=e7.PROTOCOL["camera_resolution"],
+                          warmup=e7.PROTOCOL["num_steps_wait"])
+    metadata = {"experiment": "E7 Fast-WAM rescue", "future": args.future, "condition": "idm", "fastwam_task": TASK,
+                "checkpoint": str(args.checkpoint), "checkpoint_sha256": file_hash(args.checkpoint),
+                "dataset_stats_sha256": file_hash(args.dataset_stats), "frame_steps": FRAME_STEPS,
+                "sources": {str(v): {"path": str(sources[v]), "sha256": file_hash(sources[v])} for v in args.task_ids},
+                "match": "nearest source state after warm-up by end-effector, gripper joint and object positions"}
+    output_dir = args.output_dir / "ood" / args.future
+    recorder = RescueRecorder(output_dir / "rollouts", args.seed, policy)
+    plus_runner.reset_to_initial_state, plus_runner.step_libero = recorder.reset, recorder.step
+    config = LiberoPlusEvalConfig(task_suite_name="libero_10", task_ids=tuple(args.task_ids), num_trials=1,
+                                  seed=args.seed, output_dir=output_dir, inference_options={"condition": "idm"},
+                                  run_metadata=metadata, **e7.PROTOCOL)
+    report = evaluate_libero_plus(policy, config)
+    recorder.save()
+    policy.finish()
+    successes = sum(trial["success"] for trial in report["trials"])
+    print(f"RESULT ood {args.future} {successes}/{len(report['trials'])} {report['output_path']}", flush=True)
+
+
+if __name__ == "__main__":
+    main()

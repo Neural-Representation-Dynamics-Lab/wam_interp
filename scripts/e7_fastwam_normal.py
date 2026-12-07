@@ -63,6 +63,13 @@ class RolloutRecorder:
             self.path = None
 
 
+def load_adapter(checkpoint, dataset_stats):
+    cfg = compose_fastwam_config(TASK, benchmark="libero_plus")
+    model = load_fastwam(cfg, checkpoint, device="cuda", dtype="bfloat16")
+    return FastWAMLiberoPlusAdapter(model, data_config=OmegaConf.to_container(cfg.data.train, resolve=True),
+                                    dataset_stats=dataset_stats)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--arm", choices=("id", "ood"), required=True)
@@ -87,10 +94,7 @@ def main():
     elif args.task_ids:
         parser.error("--task-ids only applies to --arm ood")
 
-    cfg = compose_fastwam_config(TASK, benchmark="libero_plus")
-    model = load_fastwam(cfg, args.checkpoint, device="cuda", dtype="bfloat16")
-    adapter = FastWAMLiberoPlusAdapter(model, data_config=OmegaConf.to_container(cfg.data.train, resolve=True),
-                                       dataset_stats=args.dataset_stats)
+    adapter = load_adapter(args.checkpoint, args.dataset_stats)
     metadata = {"experiment": "E7 Fast-WAM normal", "arm": args.arm, "condition": args.condition, "fastwam_task": TASK,
                 "checkpoint": str(args.checkpoint), "checkpoint_sha256": file_hash(args.checkpoint),
                 "dataset_stats_sha256": file_hash(args.dataset_stats),

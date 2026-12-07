@@ -1,0 +1,2812 @@
+{
+  "benchmark": "libero_plus",
+  "benchmark_revision": "4976dc30028e805ff8094b55501d532c48fec182",
+  "benchmark_root": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wt_pr4/third_party/LIBERO-plus",
+  "by_category": {
+    "Background Textures": {
+      "episodes": 1,
+      "success_rate": 1.0,
+      "successes": 1
+    }
+  },
+  "classification_sha256": "faa87cce3e3ba434da01df7c77523a391b5f2912e4774330b0aa1be5f6a999e6",
+  "completed": true,
+  "config": {
+    "action_horizon": 32,
+    "benchmark_root": null,
+    "camera_resolution": 256,
+    "categories": [],
+    "difficulty_levels": [],
+    "inference_options": {
+      "condition": "idm"
+    },
+    "max_steps": null,
+    "num_steps_wait": 30,
+    "num_trials": 1,
+    "output_dir": "/home/infidea/jiwon-file/research/NRDL/wam-proj/explore/e7_longwam/smoke/plain",
+    "replan_steps": 10,
+    "run_metadata": {},
+    "seed": 44,
+    "task_ids": [
+      10
+    ],
+    "task_suite_name": "libero_10"
+  },
+  "duration_seconds": 25.767164614982903,
+  "episodes": 1,
+  "model": {
+    "asset_environment": {
+      "DIFFSYNTH_DOWNLOAD_SOURCE": "modelscope",
+      "DIFFSYNTH_MODEL_BASE_PATH": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/wan_assets"
+    },
+    "asset_paths": {
+      "action_dit_backbone": "SKIPPED_PRETRAIN",
+      "text_encoder": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/wan_assets/Wan-AI/Wan2.2-TI2V-5B/models_t5_umt5-xxl-enc-bf16.pth",
+      "tokenizer": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/wan_assets/Wan-AI/Wan2.1-T2V-1.3B/google/umt5-xxl/",
+      "vae": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/wan_assets/Wan-AI/Wan2.2-TI2V-5B/Wan2.2_VAE.pth",
+      "video_dit": "SKIPPED_PRETRAIN"
+    },
+    "backend": "longwam",
+    "checkpoint": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/model.pt",
+    "checkpoint_load": {
+      "allow_partial": false,
+      "missing_keys": 0,
+      "modules_loaded": [
+        "mot",
+        "proprio_encoder"
+      ],
+      "problems": [],
+      "unexpected_key_examples": [],
+      "unexpected_keys": 0
+    },
+    "checkpoint_size_bytes": 12041735609,
+    "checkpoint_step": 21700,
+    "checkpoint_strict": true,
+    "checkpoint_torch_dtype": "torch.bfloat16",
+    "data_config": {
+      "action_chunk": 32,
+      "action_video_freq_ratio": 4,
+      "concat_multi_camera": "horizontal",
+      "context_len": 128,
+      "num_frames": 81,
+      "past_obs_size": 48,
+      "pretrained_norm_stats": "./dataset_stats.json",
+      "processor": {
+        "_target_": "longwam.datasets.lerobot.processors.longwam_processor.LongWAMProcessor",
+        "action_output_dim": 7,
+        "action_state_merger": {
+          "_target_": "longwam.datasets.lerobot.transforms.action_state_merger.ConcatLeftAlign"
+        },
+        "action_state_transforms": null,
+        "delta_action_dim_mask": {
+          "default": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            false
+          ]
+        },
+        "norm_default_mode": "min/max",
+        "norm_exception_mode": null,
+        "num_obs_steps": 81,
+        "num_output_cameras": 2,
+        "proprio_output_dim": 8,
+        "shape_meta": {
+          "action": [
+            {
+              "key": "default",
+              "raw_shape": 7,
+              "shape": 7
+            }
+          ],
+          "images": [
+            {
+              "key": "image",
+              "raw_shape": [
+                3,
+                512,
+                512
+              ],
+              "shape": [
+                3,
+                224,
+                224
+              ]
+            },
+            {
+              "key": "wrist_image",
+              "raw_shape": [
+                3,
+                512,
+                512
+              ],
+              "shape": [
+                3,
+                224,
+                224
+              ]
+            }
+          ],
+          "state": [
+            {
+              "key": "default",
+              "raw_shape": 8,
+              "shape": 8
+            }
+          ]
+        },
+        "use_stepwise_action_norm": false,
+        "val_transforms": [
+          {
+            "_target_": "longwam.datasets.lerobot.transforms.image.ToTensor"
+          },
+          {
+            "_target_": "torchvision.transforms.Resize",
+            "size": [
+              224,
+              224
+            ]
+          }
+        ]
+      },
+      "shape_meta": {
+        "action": [
+          {
+            "key": "default",
+            "raw_shape": 7,
+            "shape": 7
+          }
+        ],
+        "images": [
+          {
+            "key": "image",
+            "raw_shape": [
+              3,
+              512,
+              512
+            ],
+            "shape": [
+              3,
+              224,
+              224
+            ]
+          },
+          {
+            "key": "wrist_image",
+            "raw_shape": [
+              3,
+              512,
+              512
+            ],
+            "shape": [
+              3,
+              224,
+              224
+            ]
+          }
+        ],
+        "state": [
+          {
+            "key": "default",
+            "raw_shape": 8,
+            "shape": 8
+          }
+        ]
+      },
+      "video_size": [
+        224,
+        448
+      ]
+    },
+    "evaluation": {
+      "mixed_precision": "bf16",
+      "num_inference_steps": 10
+    },
+    "inference_mode": "idm",
+    "model_device": "cuda",
+    "model_dtype": "torch.bfloat16",
+    "model_name": "longwam",
+    "released_bundle": "libero_idm",
+    "resolved_model_config": {
+      "_target_": "wam_interp.models.longwam.runtime.create_longwam",
+      "action_dit_config": {
+        "action_dim": 7,
+        "attn_head_dim": 128,
+        "eps": 1e-06,
+        "ffn_dim": 4096,
+        "freq_dim": 256,
+        "hidden_dim": 1024,
+        "num_heads": 24,
+        "num_layers": 30,
+        "text_dim": 4096,
+        "use_gradient_checkpointing": true
+      },
+      "action_dit_pretrained_path": null,
+      "action_scheduler": {
+        "infer_shift": 5.0,
+        "num_train_timesteps": 1000,
+        "train_shift": 5.0
+      },
+      "load_text_encoder": true,
+      "longlive_video_weights": null,
+      "longwam_imagine_infer_steps": 4,
+      "longwam_imagine_sigma": 0.9,
+      "longwam_local_attn_size": -1,
+      "longwam_num_frame_per_block": 1,
+      "longwam_num_imagine_frames": 2,
+      "longwam_past_obs_size": 48,
+      "longwam_sink_size": 0,
+      "model_id": "Wan-AI/Wan2.2-TI2V-5B",
+      "mot_checkpoint_mixed_attn": true,
+      "proprio_dim": 8,
+      "redirect_common_files": false,
+      "skip_action_dit_load_from_pretrain": true,
+      "skip_dit_load_from_pretrain": true,
+      "skip_video_dit_load_from_pretrain": true,
+      "tokenizer_max_len": 128,
+      "tokenizer_model_id": "Wan-AI/Wan2.1-T2V-1.3B",
+      "video_dit_config": {
+        "action_conditioned": false,
+        "action_dim": 7,
+        "action_group_causal_mask_mode": "group_diagonal",
+        "attn_head_dim": 128,
+        "eps": 1e-06,
+        "ffn_dim": 14336,
+        "freq_dim": 256,
+        "fuse_vae_embedding_in_latents": true,
+        "has_image_input": false,
+        "hidden_dim": 3072,
+        "in_dim": 48,
+        "num_heads": 24,
+        "num_layers": 30,
+        "out_dim": 48,
+        "patch_size": [
+          1,
+          2,
+          2
+        ],
+        "require_clip_embedding": false,
+        "require_vae_embedding": false,
+        "seperated_timestep": true,
+        "text_dim": 4096,
+        "use_gradient_checkpointing": true,
+        "video_attention_mask_mode": "per_frame_causal"
+      },
+      "video_scheduler": {
+        "infer_shift": 5.0,
+        "num_train_timesteps": 1000,
+        "train_shift": 5.0
+      }
+    },
+    "run_config": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/config.yaml",
+    "run_config_sha256": "16be18488282faad024cc47a91508a59faf9bdc992bda1c4721ffb8dcaf34d2d",
+    "source_dirty": false,
+    "source_revision": "affcb74679d099962ba6e47c0c403a56501f6e4a",
+    "source_state": {
+      "dirty": false,
+      "dirty_paths": 0,
+      "revision": "affcb74679d099962ba6e47c0c403a56501f6e4a",
+      "status_and_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "statistics_content_sha256": "714f5146f0144e444821993bea841c6da5c4ca72451a7253db08999519d2ec07",
+    "text_encoder_loaded": true,
+    "upstream_repository": "https://github.com/NVlabs/LongLive",
+    "upstream_revision": "242635807b4ebb89fa2609a84df7eacde6aed92f",
+    "upstream_subdirectory": "Long-WAM"
+  },
+  "output_path": "/home/infidea/jiwon-file/research/NRDL/wam-proj/explore/e7_longwam/smoke/plain/libero_plus_20261206T120837925105Z.json",
+  "package_versions": {
+    "diffusers": "0.36.0",
+    "mplib": null,
+    "mujoco": "3.3.2",
+    "numpy": "1.26.4",
+    "robosuite": "1.4.1",
+    "sapien": null,
+    "torch": "2.7.1+cu128",
+    "transformers": "4.57.6"
+  },
+  "partial_selection": true,
+  "selection": [
+    {
+      "category": "Background Textures",
+      "classification_id": 11,
+      "difficulty_level": 4,
+      "instruction": "turn on the stove and put the moka pot on it table 2",
+      "name": "KITCHEN_SCENE3_turn_on_the_stove_and_put_the_moka_pot_on_it_table_2",
+      "task_id": 10
+    }
+  ],
+  "success_rate": 1.0,
+  "successes": 1,
+  "suite_variant_count": 2519,
+  "task_suite_name": "libero_10",
+  "trials": [
+    {
+      "category": "Background Textures",
+      "classification_id": 11,
+      "difficulty_level": 4,
+      "inference_calls": 29,
+      "inference_metadata": [
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 1,
+            "current_step": 0,
+            "observed_frames": 1,
+            "padded_frames": 48,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 1023.671651724726,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 10,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: turn on the stove and put the moka pot on it table 2",
+          "rand_device": "cpu",
+          "seed": 10000074,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 11,
+            "current_step": 10,
+            "observed_frames": 11,
+            "padded_frames": 38,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              2,
+              6,
+              10
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 581.9737650454044,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 10,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: turn on the stove and put the moka pot on it table 2",
+          "rand_device": "cpu",
+          "seed": 10000075,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 21,
+            "current_step": 20,
+            "observed_frames": 21,
+            "padded_frames": 28,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              4,
+              8,
+              12,
+              16,
+              20
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 575.348568148911,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 10,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: turn on the stove and put the moka pot on it table 2",
+          "rand_device": "cpu",
+          "seed": 10000076,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 31,
+            "current_step": 30,
+            "observed_frames": 31,
+            "padded_frames": 18,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              2,
+              6,
+              10,
+              14,
+              18,
+              22,
+              26,
+              30
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 583.423909265548,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 10,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: turn on the stove and put the moka pot on it table 2",
+          "rand_device": "cpu",
+          "seed": 10000077,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 41,
+            "current_step": 40,
+            "observed_frames": 41,
+            "padded_frames": 8,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              0,
+              0,
+              0,
+              4,
+              8,
+              12,
+              16,
+              20,
+              24,
+              28,
+              32,
+              36,
+              40
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 577.2194592282176,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 10,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: turn on the stove and put the moka pot on it table 2",
+          "rand_device": "cpu",
+          "seed": 10000078,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 49,
+            "current_step": 50,
+            "observed_frames": 51,
+            "padded_frames": 0,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              2,
+              6,
+              10,
+              14,
+              18,
+              22,
+              26,
+              30,
+              34,
+              38,
+              42,
+              46,
+              50
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 581.8800060078502,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 10,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: turn on the stove and put the moka pot on it table 2",
+          "rand_device": "cpu",
+          "seed": 10000079,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 49,
+            "current_step": 60,
+            "observed_frames": 61,
+            "padded_frames": 0,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              12,
+              16,
+              20,
+              24,
+              28,
+              32,
+              36,
+              40,
+              44,
+              48,
+              52,
+              56,
+              60
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 576.4388516545296,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 10,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: turn on the stove and put the moka pot on it table 2",
+          "rand_device": "cpu",
+          "seed": 10000080,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 49,
+            "current_step": 70,
+            "observed_frames": 71,
+            "padded_frames": 0,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              22,
+              26,
+              30,
+              34,
+              38,
+              42,
+              46,
+              50,
+              54,
+              58,
+              62,
+              66,
+              70
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 576.2748429551721,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 10,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: turn on the stove and put the moka pot on it table 2",
+          "rand_device": "cpu",
+          "seed": 10000081,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 49,
+            "current_step": 80,
+            "observed_frames": 81,
+            "padded_frames": 0,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              32,
+              36,
+              40,
+              44,
+              48,
+              52,
+              56,
+              60,
+              64,
+              68,
+              72,
+              76,
+              80
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 577.1691091358662,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 10,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: turn on the stove and put the moka pot on it table 2",
+          "rand_device": "cpu",
+          "seed": 10000082,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 49,
+            "current_step": 90,
+            "observed_frames": 91,
+            "padded_frames": 0,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              42,
+              46,
+              50,
+              54,
+              58,
+              62,
+              66,
+              70,
+              74,
+              78,
+              82,
+              86,
+              90
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 579.0535598061979,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 10,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: turn on the stove and put the moka pot on it table 2",
+          "rand_device": "cpu",
+          "seed": 10000083,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 49,
+            "current_step": 100,
+            "observed_frames": 101,
+            "padded_frames": 0,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              52,
+              56,
+              60,
+              64,
+              68,
+              72,
+              76,
+              80,
+              84,
+              88,
+              92,
+              96,
+              100
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 578.2055840827525,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 10,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: turn on the stove and put the moka pot on it table 2",
+          "rand_device": "cpu",
+          "seed": 10000084,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 49,
+            "current_step": 110,
+            "observed_frames": 111,
+            "padded_frames": 0,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              62,
+              66,
+              70,
+              74,
+              78,
+              82,
+              86,
+              90,
+              94,
+              98,
+              102,
+              106,
+              110
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 576.1224436573684,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 10,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: turn on the stove and put the moka pot on it table 2",
+          "rand_device": "cpu",
+          "seed": 10000085,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 49,
+            "current_step": 120,
+            "observed_frames": 121,
+            "padded_frames": 0,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              72,
+              76,
+              80,
+              84,
+              88,
+              92,
+              96,
+              100,
+              104,
+              108,
+              112,
+              116,
+              120
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 576.4603526331484,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 10,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: turn on the stove and put the moka pot on it table 2",
+          "rand_device": "cpu",
+          "seed": 10000086,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 49,
+            "current_step": 130,
+            "observed_frames": 131,
+            "padded_frames": 0,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              82,
+              86,
+              90,
+              94,
+              98,
+              102,
+              106,
+              110,
+              114,
+              118,
+              122,
+              126,
+              130
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 575.9581746533513,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 10,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: turn on the stove and put the moka pot on it table 2",
+          "rand_device": "cpu",
+          "seed": 10000087,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 49,
+            "current_step": 140,
+            "observed_frames": 141,
+            "padded_frames": 0,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              92,
+              96,
+              100,
+              104,
+              108,
+              112,
+              116,
+              120,
+              124,
+              128,
+              132,
+              136,
+              140
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 581.8837159313262,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 10,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: turn on the stove and put the moka pot on it table 2",
+          "rand_device": "cpu",
+          "seed": 10000088,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 49,
+            "current_step": 150,
+            "observed_frames": 151,
+            "padded_frames": 0,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              102,
+              106,
+              110,
+              114,
+              118,
+              122,
+              126,
+              130,
+              134,
+              138,
+              142,
+              146,
+              150
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 577.5114465504885,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 10,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: turn on the stove and put the moka pot on it table 2",
+          "rand_device": "cpu",
+          "seed": 10000089,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 49,
+            "current_step": 160,
+            "observed_frames": 161,
+            "padded_frames": 0,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              112,
+              116,
+              120,
+              124,
+              128,
+              132,
+              136,
+              140,
+              144,
+              148,
+              152,
+              156,
+              160
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 584.0508663095534,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 10,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: turn on the stove and put the moka pot on it table 2",
+          "rand_device": "cpu",
+          "seed": 10000090,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 49,
+            "current_step": 170,
+            "observed_frames": 171,
+            "padded_frames": 0,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              122,
+              126,
+              130,
+              134,
+              138,
+              142,
+              146,
+              150,
+              154,
+              158,
+              162,
+              166,
+              170
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 576.1191039346159,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 10,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: turn on the stove and put the moka pot on it table 2",
+          "rand_device": "cpu",
+          "seed": 10000091,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 49,
+            "current_step": 180,
+            "observed_frames": 181,
+            "padded_frames": 0,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              132,
+              136,
+              140,
+              144,
+              148,
+              152,
+              156,
+              160,
+              164,
+              168,
+              172,
+              176,
+              180
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 582.7807318419218,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 10,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: turn on the stove and put the moka pot on it table 2",
+          "rand_device": "cpu",
+          "seed": 10000092,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 49,
+            "current_step": 190,
+            "observed_frames": 191,
+            "padded_frames": 0,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              142,
+              146,
+              150,
+              154,
+              158,
+              162,
+              166,
+              170,
+              174,
+              178,
+              182,
+              186,
+              190
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 579.6733465977013,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 10,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: turn on the stove and put the moka pot on it table 2",
+          "rand_device": "cpu",
+          "seed": 10000093,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 49,
+            "current_step": 200,
+            "observed_frames": 201,
+            "padded_frames": 0,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              152,
+              156,
+              160,
+              164,
+              168,
+              172,
+              176,
+              180,
+              184,
+              188,
+              192,
+              196,
+              200
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 583.0959700979292,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 10,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: turn on the stove and put the moka pot on it table 2",
+          "rand_device": "cpu",
+          "seed": 10000094,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 49,
+            "current_step": 210,
+            "observed_frames": 211,
+            "padded_frames": 0,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              162,
+              166,
+              170,
+              174,
+              178,
+              182,
+              186,
+              190,
+              194,
+              198,
+              202,
+              206,
+              210
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 577.0623995922506,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 10,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: turn on the stove and put the moka pot on it table 2",
+          "rand_device": "cpu",
+          "seed": 10000095,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 49,
+            "current_step": 220,
+            "observed_frames": 221,
+            "padded_frames": 0,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              172,
+              176,
+              180,
+              184,
+              188,
+              192,
+              196,
+              200,
+              204,
+              208,
+              212,
+              216,
+              220
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 574.8458900488913,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 10,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: turn on the stove and put the moka pot on it table 2",
+          "rand_device": "cpu",
+          "seed": 10000096,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 49,
+            "current_step": 230,
+            "observed_frames": 231,
+            "padded_frames": 0,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              182,
+              186,
+              190,
+              194,
+              198,
+              202,
+              206,
+              210,
+              214,
+              218,
+              222,
+              226,
+              230
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 574.0985437296331,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 10,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: turn on the stove and put the moka pot on it table 2",
+          "rand_device": "cpu",
+          "seed": 10000097,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 49,
+            "current_step": 240,
+            "observed_frames": 241,
+            "padded_frames": 0,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              192,
+              196,
+              200,
+              204,
+              208,
+              212,
+              216,
+              220,
+              224,
+              228,
+              232,
+              236,
+              240
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 571.4497673325241,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 10,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: turn on the stove and put the moka pot on it table 2",
+          "rand_device": "cpu",
+          "seed": 10000098,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 49,
+            "current_step": 250,
+            "observed_frames": 251,
+            "padded_frames": 0,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              202,
+              206,
+              210,
+              214,
+              218,
+              222,
+              226,
+              230,
+              234,
+              238,
+              242,
+              246,
+              250
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 579.8327159136534,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 10,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: turn on the stove and put the moka pot on it table 2",
+          "rand_device": "cpu",
+          "seed": 10000099,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 49,
+            "current_step": 260,
+            "observed_frames": 261,
+            "padded_frames": 0,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              212,
+              216,
+              220,
+              224,
+              228,
+              232,
+              236,
+              240,
+              244,
+              248,
+              252,
+              256,
+              260
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 573.2488580979407,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 10,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: turn on the stove and put the moka pot on it table 2",
+          "rand_device": "cpu",
+          "seed": 10000100,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 49,
+            "current_step": 270,
+            "observed_frames": 271,
+            "padded_frames": 0,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              222,
+              226,
+              230,
+              234,
+              238,
+              242,
+              246,
+              250,
+              254,
+              258,
+              262,
+              266,
+              270
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 582.963771186769,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 10,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: turn on the stove and put the moka pot on it table 2",
+          "rand_device": "cpu",
+          "seed": 10000101,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 49,
+            "current_step": 280,
+            "observed_frames": 281,
+            "padded_frames": 0,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              232,
+              236,
+              240,
+              244,
+              248,
+              252,
+              256,
+              260,
+              264,
+              268,
+              272,
+              276,
+              280
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 575.1311588101089,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 10,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: turn on the stove and put the moka pot on it table 2",
+          "rand_device": "cpu",
+          "seed": 10000102,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "video_inference_steps": 4
+        }
+      ],
+      "initial_state_index": 0,
+      "instruction": "turn on the stove and put the moka pot on it table 2",
+      "name": "KITCHEN_SCENE3_turn_on_the_stove_and_put_the_moka_pot_on_it_table_2",
+      "policy_steps": 290,
+      "seed": 10000074,
+      "success": true,
+      "task_id": 10,
+      "termination_reason": "success",
+      "total_reward": 1.0,
+      "trial_index": 0,
+      "warmup_steps": 30
+    }
+  ]
+}

@@ -129,3 +129,4 @@ working folders: explore/e7_checks is fastwam_e7_checks here, e7_armB fastwam_e7
 fastwam_e7_branch, e7_validity fastwam_e7_validity, e7_imagined fastwam_e7_imagined, e7_matched fastwam_e7_matched,
 e7_firstframe fastwam_e7_first_frame, e7_lingbot lingbot_e7_validity, e7_longwam longwam_e7_validity, e7_rescue
 fastwam_e7_rescue, and e7_fastwam the normal runs in fastwam_e7_normal, fastwam_e7_seeds and fastwam_e7_rescue/normal.
+feat/e7-longwam-validity, named here and in PROTOCOL.md, is the branch of #34.

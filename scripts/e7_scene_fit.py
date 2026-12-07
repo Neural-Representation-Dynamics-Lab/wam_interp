@@ -204,10 +204,10 @@ class SceneFit:
 
     def fit_frames(self, targets, realized):
         """States for the imagined frames 1 to 8. realized holds the states the chunk reaches at frames 0 to 8.
-        Each frame is searched from whichever renders closest of those nine states (the imagined motion may run
-        ahead of the realized one or lag it), the state found for the frame before, and that state moved on by the
-        realized motion between the two steps (orientations of free bodies kept); each record's start indexes
-        those eleven."""
+        Each search starts from whichever candidate renders closest to the target. The candidates are the nine
+        realized states, since the imagined motion can lead or lag the real one, and from frame 2 on also the
+        previous frame's state and that state moved by the realized motion between the two frames (free-body
+        orientations kept). A record's start indexes this list."""
         gl_context(self.scene.env).make_current()
         try:
             with own_numpy_state():

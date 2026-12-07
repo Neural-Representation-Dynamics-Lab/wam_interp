@@ -134,7 +134,6 @@ def frame_steps(live, frames):
 
 
 def latent_stats(latents):
-    """Per-channel mean and standard deviation."""
     latents = latents.float()
     return {"mean": latents.mean(dim=(0, 2, 3, 4)).tolist(), "std": latents.std(dim=(0, 2, 3, 4)).tolist()}
 

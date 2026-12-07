@@ -53,12 +53,11 @@ from wam_interp.evaluations.provenance import file_hash
 from wam_interp.experiments.futures import capture_future
 from wam_interp.experiments.simulator_video import paired_camera_clip
 
-CHECKED_STEPS = FRAME_STEPS[1:3]  # rendered frames the live episode reaches within the 10 executed steps
+CHECKED_STEPS = FRAME_STEPS[1:3]  # rendered frames the live episode reaches before the next call
 TRAINING_PATH = ("matched", "uncompressed")  # replacements whose frames are made as the training frames were
 REPLACEMENTS = ("roundtrip", "render", "imagined", *TRAINING_PATH)
 FIT = {"evaluations": 20}  # Nelder-Mead evaluations per searched dimension
-# Mean uint8 difference allowed between the 512 x 512 copy's resized reset render and the observation. The right
-# scene stays under 1.6 in the study's episodes; the unperturbed scene of a texture or light variant is above 11.
+# Mean uint8 difference allowed between the 512 x 512 copy's resized reset render and the observation.
 RESET_GAP = 3.0
 
 
@@ -230,7 +229,8 @@ class ValidityPolicy:
             moved = (result.actions - normal.actions).abs().float()
             replacement = donor.float().cpu()
             record[name] = {
-                "action_abs_diff": {"executed": float(moved[:self.executed_steps].mean()), "chunk": float(moved.mean())},
+                "action_abs_diff": {"executed": float(moved[:self.executed_steps].mean()),
+                                    "chunk": float(moved.mean())},
                 "future_abs_diff": float((replacement[:, :, 1:] - generated.float()[:, :, 1:]).abs().mean()),
                 "anchor_error": float((replacement[:, :, :1] - generated.float()[:, :, :1]).abs().max()),
                 "latent": latent_stats(donor), "frames_vs_native": frame_error(clip, decoded),
@@ -284,8 +284,8 @@ def main():
     if args.arm == "id":
         report = e7.evaluate_original(policy, LiberoEvalConfig(task_suite_name="libero_10", **shared), args.id_states)
     else:
-        report = evaluate_libero_plus(policy, LiberoPlusEvalConfig(task_suite_name="libero_10",
-                                                                   task_ids=tuple(args.task_ids), num_trials=1, **shared))
+        report = evaluate_libero_plus(policy, LiberoPlusEvalConfig(
+            task_suite_name="libero_10", task_ids=tuple(args.task_ids), num_trials=1, **shared))
     recorder.save()
     policy.finish()
     successes = sum(trial["success"] for trial in report["trials"])

@@ -15,6 +15,7 @@ from .model_code.utils import data_seq_to_patch, get_mesh_id
 
 class LingBotVARuntime:
     cache_name = "pos"
+    future_hook = None  # see infer_chunk
 
     def __init__(self, config: Any, checkpoint_dir: str | Path, *, device: str = "cuda",
                  dtype: torch.dtype = torch.bfloat16):
@@ -56,7 +57,6 @@ class LingBotVARuntime:
         self.frame_st_id = 0
         self.init_latent = None
         self.prompt_embeds = self.negative_prompt_embeds = None
-        self.future_hook = None  # see infer_chunk
 
     # Prompt encoding (upstream _get_t5_prompt_embeds / encode_prompt, single prompt).
     def _t5_embeds(self, prompt: str, max_sequence_length: int = 512) -> torch.Tensor:

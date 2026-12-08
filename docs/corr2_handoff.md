@@ -33,7 +33,7 @@ ImageMagick). 7baef2c, 53e43fb, d46b8e0 and cef583f are our Fast-WAM IDM, SEM1 a
 uses them.
 
 - Jobs are Slurm scripts. Their `#SBATCH` headers (partition `general`, `--gres=gpu:gb10:1` for capture,
-  `--gres=gpu:l4:1` for analysis, log paths under `/nethome-instruction/pi34`) are for our cluster (Futurama): change
+  `--gres=gpu:l4:1` for analysis) are for our cluster (Futurama): change
   them for yours. The `/nethome` to `/nethome-instruction` rewrite inside the scripts is a no-op elsewhere.
 - Everything else is self-contained: each job builds its env with uv, pins LIBERO to `8f1084e` (LIBERO-Plus to the
   revision in `src/evaluations/LIBERO_PLUS/config.py`, its assets to dataset revision `dd2bd61`, ImageMagick from

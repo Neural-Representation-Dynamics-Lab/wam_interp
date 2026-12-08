@@ -13,7 +13,6 @@
 #SBATCH --mem=100G
 #SBATCH -t 3:00:00
 #SBATCH -J corr2
-#SBATCH -o /nethome-instruction/pi34/logs/%x-%j.log
 
 set -euo pipefail
 RUN=$1; shift

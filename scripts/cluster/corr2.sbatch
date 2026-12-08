@@ -11,7 +11,6 @@
 #SBATCH -t 2:00:00
 #SBATCH -J corr2
 # GPU: L4 (x86). On GB10 (sm_121) torch 2.7.1 cu128 NVRTC rejects the arch inside Qwen2.5-VL (job 25332).
-#SBATCH -o /nethome-instruction/pi34/logs/%x-%j.log
 
 set -euo pipefail
 : "${EPISODES:?set EPISODES}" "${OUT_NAME:?set OUT_NAME}"

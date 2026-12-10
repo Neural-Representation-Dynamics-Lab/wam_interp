@@ -23,7 +23,7 @@ import argparse
 import json
 import sys
 import time
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 
 import numpy as np
@@ -35,7 +35,7 @@ from wam_interp.evaluations.LIBERO.appearance import EDITS  # noqa: E402
 
 EXPERIMENTS = ("future", "heads", "axes", "content", "frames", "scripted", "scrub", "drive", "grip", "text", "tk",
                "speed", "jump", "pshift", "present", "late", "layer", "head", "headko", "capture", "rot", "rescue",
-               "objy")
+               "objy", "steer", "mix", "dream")
 NO_CAPTURE = {"heads", "axes", "frames", "scrub", "text"}   # experiments that need no simulator-rendered futures
 # Mean |difference| in gray levels for "same image": repeat EGL renders differ by ~0.001 (L40); re-rendering a
 # restored state differs from the step-time render by ~0.06 (job 17441); render-only edits change 20-30.
@@ -108,10 +108,57 @@ def add_camera_hybrids(futures: dict, obs_id: str, adapter, args) -> None:
                 **moving, "frames": camera_hybrid(adapter, moving["frames"], still, cam)}
 
 
+def add_body_hybrids(futures: dict, obs_id: str, adapter, args, render) -> None:
+    """scripted:<still | motion@agent>~<edit>: ``render(name, edit) -> (frames, eef)`` with the edit's robot parts
+    hidden, used in the agentview only (wrist view from the unedited still render, so the wrist shows no motion)."""
+    still = futures[(obs_id, "scripted:still")]["frames"]
+    for name in ["still", *[f"{d}_v{v:g}" for d in SPEED_DIRS for v in args.speeds]]:
+        plain = futures[(obs_id, f"scripted:{name}")]
+        for edit in args.body_edits:
+            frames, eef = render(name, edit)
+            futures[(obs_id, f"scripted:{name if name == 'still' else name + '@agent'}~{edit}")] = {
+                **plain, "frames": camera_hybrid(adapter, frames, still, "agent"),
+                "physics_identical": bool(np.array_equal(eef, plain["eef"]))}
+
+
+def body_pixels(env, edit: str, resolution: int) -> tuple[int, int]:
+    """Agentview pixels showing the edit's geoms in the current state: (unedited, edited); segmentation render."""
+    import mujoco
+
+    from wam_interp.evaluations.LIBERO import appearance
+
+    sim = env.env.sim
+    ids = appearance.hidden_geoms(sim.model._model, edit)
+
+    def count():
+        seg = sim.render(resolution, resolution, camera_name="agentview", segmentation=True)   # [H, W, 2] (type, id)
+        return int((np.isin(seg[..., 1], ids) & (seg[..., 0] == mujoco.mjtObj.mjOBJ_GEOM)).sum())
+
+    before = count()
+    undo = appearance.apply(sim.model._model, edit)
+    try:
+        return before, count()
+    finally:
+        undo()
+
+
 FIGHT = ("py", "ny")   # --camera-fight: the agentview shows one of these motions, the wrist view the other
 PSHIFT_FUTURES = ("jump_0", "jump_py12", "jump_ny12")   # "pshift": futures read under shifted proprio
 LAYER_FUTURES = ("jump_0", "jump_py12", "jump_ny12", "jump_py18", "jump_ny18")   # "layer": jump_0 is the base
 INJECT_SIGMA = 0.5                                       # "pshift" / "present": noise level of the injected renders
+STEER_SPEED = 0.3   # "steer" / "mix": speed of the straight motion renders (SP1: followed at about full scale here)
+# "dream": present images tried at a later real state: the t = 0 image (raw and through the VAE), the model's own
+# decoded imagination of that step (capture seed, i.e. the noise of the executed chunk), another seed's, the real
+# video through the VAE, and the dream in one camera only
+DREAM_IMAGES = ("frozen", "frozen_vae", "dream", "other", "recon", "dream@agent", "dream@wrist")
+DREAM_OTHER = 1000   # "dream": seed offset of the unmatched imagination
+
+
+def steer_scripts(horizon: int) -> dict:
+    """"steer" / "mix": the still render, straight SPEED_DIRS motions at STEER_SPEED and their command midpoint."""
+    return {"still": speed_commands(SCRIPTED["pz"], 0.0, horizon),
+            **{f"{d}_v{STEER_SPEED:g}": speed_commands(SCRIPTED[d], STEER_SPEED, horizon) for d in SPEED_DIRS},
+            "mid": speed_commands(np.mean([SCRIPTED[d] for d in SPEED_DIRS], 0), STEER_SPEED, horizon)}
 
 
 LATE_STEPS = (6, 12)   # "late": still for the first half of the horizon (latent frame 1), then a sideways move
@@ -263,6 +310,9 @@ def parse_args(argv=None):
                    help="pshift: sideways shifts (cm) of the end-effector position in the proprio input")
     p.add_argument("--camera-fight", action="store_true",
                    help="speed: also inject sideways motions whose agentview and wrist view move in opposite directions")
+    p.add_argument("--body-edits", nargs="*", default=[], choices=sorted(k for k, v in EDITS.items() if v[0] == "hide"),
+                   help="speed + --camera-split: also inject the still and agentview-only renders with these robot "
+                        "parts hidden in the agentview")
     p.add_argument("--drive-replans", type=int, default=6,
                    help="drive: closed-loop replans with a scripted future rendered from the current state each time")
     p.add_argument("--obj-shifts", type=float, nargs="+", default=[-6.0, -3.0, 0.0, 3.0, 6.0],
@@ -271,6 +321,14 @@ def parse_args(argv=None):
                    help="rescue: sideways (y) moves in cm of the object of interest after the warm-up (0 = same settle)")
     p.add_argument("--rescue-replans", type=int, default=6, help="rescue: most replans that get a reach render")
     p.add_argument("--rescue-max-steps", type=int, default=300, help="rescue: closed-loop step limit per episode")
+    p.add_argument("--steer-train-inits", type=int, nargs="+", default=[0, 1],
+                   help="steer: unit init states whose renders give the pooled V deltas (the rest are tested)")
+    p.add_argument("--steer-alphas", type=float, nargs="+", default=[-2.0, -1.0, -0.5, 0.5, 1.0, 2.0],
+                   help="steer: multiples of the pooled V delta added to the still render's future V")
+    p.add_argument("--mix-alphas", type=float, nargs="+", default=[0.0, 0.25, 0.5, 0.75, 1.0],
+                   help="mix: interpolation weights of the second motion render's future K/V")
+    p.add_argument("--dream-frames", type=int, nargs="+", default=[2, 4, 8],
+                   help="dream: video frames (step = frame x stride) of the executed capture chunk at which to replan")
     p.add_argument("--scrub-pairs", type=Path, default=None,
                    help="scrub: JSON {obs id: {matched, random, ...}} from scripts/experiments/analysis/scrub_select.py")
     p.add_argument("--edits", nargs="*", default=[], choices=sorted(EDITS),
@@ -437,6 +495,20 @@ def collect(args, adapter, runner, out_dir: Path, capture: bool):
                                 undo()
                         return np.stack(frames[:args.num_video_frames]), done_at, np.stack(eef), np.stack(quat)
 
+                    def observe_at(commands, steps):
+                        """{step: observation after that many steps of ``commands`` from the unit state}, until
+                        the episode ends."""
+                        restore_state(env, snap)
+                        seen = {}
+                        for step, command in enumerate(commands[:max(steps)], start=1):
+                            result = step_libero(env, command, instruction=str(task.language), metadata=meta)
+                            if result.done or result.success:
+                                break
+                            if step in steps:
+                                seen[step] = result.observation
+                        restore_state(env, snap)
+                        return seen
+
                     if last is None:
                         restore_state(env, snap)
                         again = render_observation(env, instruction=str(task.language), metadata=meta)
@@ -456,6 +528,11 @@ def collect(args, adapter, runner, out_dir: Path, capture: bool):
                         frames, done_at, eef, _ = execute(commands)
                         if index == 0:
                             own = commands
+                            if "dream" in args.experiment:
+                                seen = observe_at(commands, [k * stride for k in args.dream_frames])
+                                futures[(obs_id, "dream_obs")] = seen
+                                futures[(obs_id, "dream_match")] = all(
+                                    renders_match(model_rgb(adapter, o), frames[k // stride]) for k, o in seen.items())
                             frames2, _, eef2, _ = execute(commands)
                             same &= bool(np.array_equal(eef2, eef))   # restore reproduces the physics exactly
                             diag |= {"repeat_render_diff": float(np.abs(frames2.astype(np.int16) - frames).mean()),
@@ -497,6 +574,8 @@ def collect(args, adapter, runner, out_dir: Path, capture: bool):
                                         for v in args.speeds}
                     if "late" in args.experiment:
                         scripts |= {n: held(c) for n, c in late_scripts(args.action_horizon).items()}
+                    if {"steer", "mix"} & set(args.experiment):
+                        scripts |= {n: held(c) for n, c in steer_scripts(args.action_horizon).items()}
                     if "rot" in args.experiment:
                         scripts |= {f"rot_{a}_v{v:g}": held(rot_commands(ROT_AXES[a], v, args.action_horizon))
                                     for a in ROT_AXES for v in args.rot_speeds}
@@ -512,6 +591,17 @@ def collect(args, adapter, runner, out_dir: Path, capture: bool):
                         add_camera_hybrids(futures, obs_id, adapter, args)
                     if "speed" in args.experiment and args.camera_fight:
                         add_camera_fight(futures, obs_id, adapter, args)
+                    if "speed" in args.experiment and args.body_edits:
+                        def hidden(name, edit):
+                            frames, _, eef, _ = execute(scripts[name], edit)
+                            return frames, eef
+
+                        add_body_hybrids(futures, obs_id, adapter, args, hidden)
+                        restore_state(env, snap)
+                        futures[(obs_id, "body_pixels")] = {e: body_pixels(env, e, args.camera_resolution)
+                                                            for e in args.body_edits}
+                        print(f"body {obs_id}: agentview pixels (unedited, edited) "
+                              f"{json.dumps(futures[(obs_id, 'body_pixels')])}", flush=True)
 
                     def telekinesis(direction):
                         """Arm still (zero-motion commands, gripper open); the black bowl's free joint is set along
@@ -706,6 +796,62 @@ def collect(args, adapter, runner, out_dir: Path, capture: bool):
     return observations, futures, instructions
 
 
+def steer_pass(args, adapter, runner, futures, unit_obs, decode, save):
+    """"steer": frame-pooled future V deltas (motion render minus still render, action seed args.action_seeds[0]) of
+    the --steer-train-inits scenes are added to the still render's cache of every other scene. Sources: ``lto`` =
+    mean over training scenes of other tasks; ``rand`` = per layer and frame a random direction with the norm of
+    ``lto``. Each unit also adds its own delta (``own``). Saves the training deltas' layer norms."""
+    from wam_interp.experiments.fasterwam_future import VideoSource
+    from wam_interp.experiments.future_units import future_v_delta, run_steer_unit
+
+    names = ["still", *(f"{d}_v{STEER_SPEED:g}" for d in SPEED_DIRS)]
+    moving = names[1:]
+    latents = lambda obs_id: {n: runner.encode_frames(futures[(obs_id, f"scripted:{n}")]["frames"])  # noqa: E731
+                              for n in names}
+    train = [(i, o) for i, o in unit_obs if o.metadata.get("init_state") in args.steer_train_inits]
+    test = [(i, o) for i, o in unit_obs if o.metadata.get("init_state") not in args.steer_train_inits]
+    if not train or not test:
+        raise SystemExit(f"steer: needs training and test scenes, got {len(train)} / {len(test)}")
+    seed, deltas, task = args.action_seeds[0], {}, {}
+    for obs_id, raw in train:
+        prepared, lat = adapter.prepare_observation(raw), latents(obs_id)
+        v = {n: runner.video(prepared, VideoSource(future_x0=lat[n][:, :, 1:], sigma=INJECT_SIGMA), action_seed=seed)
+             for n in names}
+        deltas[obs_id] = {n: future_v_delta(v[n]["cache"], v["still"]["cache"], v["still"]["tokens_per_frame"])
+                          for n in moving}
+        task[obs_id] = raw.metadata.get("task_id")
+    np.savez_compressed(args.output / "arrays" / "steer_train_deltas.npz",
+                        **{f"{o}__{n}": np.stack([d.norm(dim=-1).numpy() for d in by_n[n].values()])
+                           for o, by_n in deltas.items() for n in moving})
+    rng = np.random.default_rng(0)
+    for obs_id, raw in test:
+        others = [o for o in deltas if task[o] != raw.metadata.get("task_id")]
+        if not others:
+            raise SystemExit(f"steer: no training scene of another task for {obs_id}")
+        lto = {n: {layer: sum(deltas[o][n][layer] for o in others) / len(others) for layer in deltas[others[0]][n]}
+               for n in moving}
+        rand = {n: {layer: _random_like(d, rng) for layer, d in by_layer.items()} for n, by_layer in lto.items()}
+        prepared, lat = adapter.prepare_observation(raw), latents(obs_id)
+        base_unit = {"obs_id": obs_id, "suite": raw.metadata.get("suite"), "task_id": raw.metadata.get("task_id"),
+                     "init_state": raw.metadata.get("init_state"), "instruction": raw.instruction}
+        for s in args.action_seeds:
+            unit = {"unit_id": f"{obs_id}/a{s}", **base_unit, "action_seed": s, "steer_train_scenes": len(others)}
+            t0, calls0 = time.time(), runner.calls
+            result = run_steer_unit(runner, prepared, unit=unit, seed=s,
+                                    scripted={n: {"latents": lat[n]} for n in names}, still_name=names[0],
+                                    deltas={"lto": lto, "rand": rand}, alphas=tuple(args.steer_alphas),
+                                    sigma=INJECT_SIGMA, decode=decode, prefix_steps=args.prefix_steps)
+            save(unit["unit_id"], "steer", result, t0, calls0)
+
+
+def _random_like(delta, rng):
+    """Random directions with the norm of each row of ``delta`` [F, C]."""
+    import torch
+
+    r = torch.as_tensor(rng.standard_normal(tuple(delta.shape)), dtype=delta.dtype)
+    return r / r.norm(dim=-1, keepdim=True) * delta.norm(dim=-1, keepdim=True)
+
+
 def smoke_inputs(args, adapter, runner):
     observations = kv.synthetic_observations(4)
     instructions = {"synthetic": [obs.instruction for _, obs in observations]}
@@ -725,7 +871,7 @@ def smoke_inputs(args, adapter, runner):
             {"still": speed_commands(SCRIPTED["pz"], 0.0, args.action_horizon)} | \
             {f"ny_v{v:g}": speed_commands(SCRIPTED["ny"], v, args.action_horizon) for v in args.speeds} | \
             {n: speed_commands(SCRIPTED["pz"], 0.0, args.action_horizon) for n in jump_scripts(args)} | \
-            late_scripts(args.action_horizon) | \
+            late_scripts(args.action_horizon) | steer_scripts(args.action_horizon) | \
             {f"rot_{a}_v{v:g}": rot_commands(ROT_AXES[a], v, args.action_horizon) for a in ROT_AXES for v in args.rot_speeds}
         for name, commands in scripts.items():
             frames = np.concatenate([rgb[None], rng.integers(0, 256, (args.num_video_frames - 1, *rgb.shape),
@@ -741,6 +887,16 @@ def smoke_inputs(args, adapter, runner):
             add_camera_hybrids(futures, obs_id, adapter, args)
         if args.camera_fight:
             add_camera_fight(futures, obs_id, adapter, args)
+        if args.body_edits:
+            add_body_hybrids(futures, obs_id, adapter, args, lambda n, e: (
+                rng.integers(0, 256, futures[(obs_id, f"scripted:{n}")]["frames"].shape, dtype=np.uint8),
+                futures[(obs_id, f"scripted:{n}")]["eef"]))
+            futures[(obs_id, "body_pixels")] = {e: (1, 0) for e in args.body_edits}
+        stride = args.action_horizon // (args.num_video_frames - 1)
+        futures[(obs_id, "dream_obs")] = {k * stride: replace(
+            obs, cameras={c: np.roll(v, 5 * k, axis=1) for c, v in obs.cameras.items()},
+            state={**obs.state, "eef_position": obs.state["eef_position"] + 0.01 * k}) for k in args.dream_frames}
+        futures[(obs_id, "dream_match")] = True
     return observations, futures, instructions
 
 
@@ -753,6 +909,12 @@ def main(argv=None):
         args.retime_layers = ["all", "4"]
         args.avg_ns = [1, 2]
     experiments = set(args.experiment)
+    if args.body_edits and not ("speed" in experiments and args.camera_split):
+        raise SystemExit("--body-edits needs --experiment speed and --camera-split (still and agentview-only renders)")
+    stride = args.action_horizon // (args.num_video_frames - 1)
+    if "dream" in experiments and not all(0 < k < args.num_video_frames and k * stride <= args.action_horizon
+                                          for k in args.dream_frames):
+        raise SystemExit(f"--dream-frames must be future video frames 1..{args.num_video_frames - 1}")
     n_obs = len(args.suites) * len(args.task_ids) * len(args.unit_init_states)
     n_donors = len(args.donor_offsets)
     per = {"future": 10 + 7 * n_donors + (n_donors + 2) * len(args.sigmas) + len(args.depths) * (1 + 2 * n_donors)
@@ -764,7 +926,8 @@ def main(argv=None):
            "drive": (1 + len(DRIVE)) * args.drive_replans, "grip": 1 + (len(args.grip_at) + n_donors) * len(args.sigmas),
            "text": 1 + len(OOD_TEXTS), "tk": 1 + (1 + len(TELEKINESIS) + n_donors) * len(args.sigmas),
            "speed": 1 + ((1 + 2 * args.camera_split) * len(SPEED_DIRS) * len(args.speeds) + args.camera_split
-                         + 3 * args.camera_fight * len(args.speeds) + n_donors) * len(args.sigmas),
+                         + 3 * args.camera_fight * len(args.speeds)
+                         + len(args.body_edits) * (1 + len(SPEED_DIRS) * len(args.speeds)) + n_donors) * len(args.sigmas),
            "jump": 1 + (1 + len(args.jump_dirs) * len(args.jump_steps) + n_donors) * len(args.sigmas),
            "pshift": 1 + (1 + len(PSHIFT_FUTURES)) * (1 + 2 * len(args.pshift_cm)),
            "present": 1 + 4 * (2 + len(args.jump_dirs) * len(args.jump_steps)
@@ -776,6 +939,9 @@ def main(argv=None):
            "rot": 1 + (len(ROT_AXES) * len(args.rot_speeds) + n_donors) * len(args.sigmas),
            "rescue": len(args.rescue_shifts) * len(RESCUE_ARMS) * (args.rescue_max_steps // args.prefix_steps),
            "objy": 1 + (len(args.obj_shifts) + n_donors) * len(args.sigmas),
+           "steer": 2 + len(SPEED_DIRS) * (2 + 3 * (len(args.steer_alphas) + 2)) + 1,
+           "mix": 1 + len(steer_scripts(1)) + 2 * len(args.mix_alphas),
+           "dream": 2 + len(args.dream_frames) * (1 + len(DREAM_IMAGES)),
            "headko": 1 + (1 + len(args.ko_heads)) * (1 + len(args.jump_dirs) * len(args.jump_steps)
                                                       + ("speed" in experiments) * len(SPEED_DIRS) * len(args.speeds))}
     seeds = {"future": args.action_seeds, "heads": args.heads_seeds, "axes": args.action_seeds,
@@ -785,7 +951,8 @@ def main(argv=None):
              "jump": args.action_seeds, "pshift": args.action_seeds, "present": args.action_seeds,
              "late": args.action_seeds, "layer": args.action_seeds, "head": args.action_seeds,
              "headko": args.action_seeds, "capture": args.action_seeds[:1], "rot": args.action_seeds,
-             "rescue": args.action_seeds[:1], "objy": args.action_seeds}
+             "rescue": args.action_seeds[:1], "objy": args.action_seeds,
+             "steer": args.action_seeds, "mix": args.action_seeds, "dream": args.action_seeds}
     plan = {e: {"units": n_obs * len(seeds[e]), "approx_inferences_per_unit": per[e]} for e in sorted(experiments)}
     print(json.dumps({"observations": n_obs, "plan": plan,
                       "approx_total_inferences": sum(v["units"] * v["approx_inferences_per_unit"]
@@ -799,9 +966,9 @@ def main(argv=None):
 
     from wam_interp.experiments.fasterwam_future import FutureRunner, VideoSource
     from wam_interp.experiments.future_units import (
-        AxesPlan, FuturePlan, run_axes_unit, run_content_unit, run_frames_unit, run_future_unit,
-        run_head_unit, run_headko_unit, run_heads_unit, run_layer_unit, run_present_unit, run_pshift_unit,
-        run_scripted_unit, run_scrub_unit, run_text_unit)
+        AxesPlan, FuturePlan, run_axes_unit, run_content_unit, run_dream_unit, run_frames_unit, run_future_unit,
+        run_head_unit, run_headko_unit, run_heads_unit, run_layer_unit, run_mix_unit, run_present_unit,
+        run_pshift_unit, run_scripted_unit, run_scrub_unit, run_steer_unit, run_text_unit)
 
     if args.device.startswith("cuda") and not torch.cuda.is_available():
         raise SystemExit("CUDA requested but unavailable")
@@ -948,7 +1115,9 @@ def main(argv=None):
                 ([*jump_scripts(args)] if "jump" in experiments else []) + \
                 ([*late_scripts(args.action_horizon)] if "late" in experiments else []) + \
                 ([f"rot_{a}_v{v:g}" for a in ROT_AXES for v in args.rot_speeds] if "rot" in experiments else []) + \
-                ([f"objy_{d:g}" for d in args.obj_shifts] if "objy" in experiments else [])
+                ([f"objy_{d:g}" for d in args.obj_shifts] if "objy" in experiments else []) + \
+                ([f"{n}~{e}" for e in args.body_edits for n in
+                  ["still", *[f"{d}_v{v:g}@agent" for d in SPEED_DIRS for v in args.speeds]]] if "speed" in experiments else [])
             scripted = {n: {"latents": runner.encode_frames(futures[(obs_id, f"scripted:{n}")]["frames"]),
                             **{k: futures[(obs_id, f"scripted:{n}")][k] for k in ("commands", "object", "eef", "jump", "quat")
                                if k in futures[(obs_id, f"scripted:{n}")]}} for n in names}
@@ -962,6 +1131,11 @@ def main(argv=None):
                                            sigmas=tuple(args.sigmas), decode=decode, prefix_steps=args.prefix_steps)
                 result.checks["real_future_reproduces_observation"] = all(
                     futures[(obs_id, p)]["reproduces_observation"] for p in real)
+                for e in args.body_edits:
+                    before, after = futures[(obs_id, "body_pixels")][e]
+                    result.checks[f"body_hidden/{e}"] = before > 0 and after == 0
+                    result.checks[f"body_physics_identical/{e}"] = all(
+                        futures[(obs_id, f"scripted:{n}")]["physics_identical"] for n in names if n.endswith(f"~{e}"))
                 save(unit["unit_id"], "scripted", result, t0, calls0)
         if "pshift" in experiments:
             if args.capture_seed in args.action_seeds:
@@ -1031,6 +1205,39 @@ def main(argv=None):
                                          layer=runner.condition_layers[-1], heads=args.ko_heads, sigma=INJECT_SIGMA,
                                          decode=decode, prefix_steps=args.prefix_steps)
                 save(unit["unit_id"], "headko", result, t0, calls0)
+        if "mix" in experiments:
+            if args.capture_seed in args.action_seeds:
+                raise SystemExit("mix: action seeds must differ from --capture-seed (no seed-matched content)")
+            scripted = {n: {"latents": runner.encode_frames(futures[(obs_id, f"scripted:{n}")]["frames"])}
+                        for n in steer_scripts(1)}
+            for seed in args.action_seeds:
+                unit = {"unit_id": f"{obs_id}/a{seed}", **base_unit, "action_seed": seed}
+                t0, calls0 = time.time(), runner.calls
+                result = run_mix_unit(runner, prepared, unit=unit, seed=seed, scripted=scripted,
+                                      ends=tuple(f"{d}_v{STEER_SPEED:g}" for d in SPEED_DIRS),
+                                      alphas=tuple(args.mix_alphas), sigma=INJECT_SIGMA, decode=decode,
+                                      prefix_steps=args.prefix_steps)
+                save(unit["unit_id"], "mix", result, t0, calls0)
+        if "dream" in experiments:
+            real = futures[(obs_id, raw.instruction)]["frames"]      # executed capture chunk: [F, H, W, 3]
+            seen = {"dream": runner.decode(runner.generate_video(prepared, seed=args.capture_seed)),
+                    "other": runner.decode(runner.generate_video(prepared, seed=args.capture_seed + DREAM_OTHER)),
+                    "recon": runner.decode(runner.encode_frames(real))}
+            for step, obs_k in futures[(obs_id, "dream_obs")].items():
+                present = model_rgb(adapter, obs_k)
+                images = {"present": present, "frozen": real[0], "frozen_vae": seen["recon"][0],
+                          **{n: f[step // stride] for n, f in seen.items()},
+                          **{f"dream@{c}": camera_hybrid(adapter, seen["dream"][step // stride][None], present[None],
+                                                         c)[0] for c in CAMERAS}}
+                assert list(images) == ["present", *DREAM_IMAGES]
+                for seed in args.action_seeds:
+                    unit = {"unit_id": f"{obs_id}/k{step}/a{seed}", **base_unit, "action_seed": seed,
+                            "dream_step": step}
+                    t0, calls0 = time.time(), runner.calls
+                    result = run_dream_unit(runner, adapter.prepare_observation(obs_k), unit=unit, seed=seed,
+                                            images=images, decode=decode, prefix_steps=args.prefix_steps)
+                    result.checks["dream_obs_matches_capture"] = futures[(obs_id, "dream_match")]
+                    save(unit["unit_id"], "dream", result, t0, calls0)
         if "capture" in experiments:      # latents of the real futures of each instruction from this state + its x0
             arrays = {}
             for index, p in enumerate([raw.instruction, *donors]):
@@ -1070,6 +1277,8 @@ def main(argv=None):
                 failed = [k for k, v in result.checks.items() if v is False]
                 if failed:
                     raise SystemExit(f"content {unit['unit_id']}: failed checks {failed} (pre-registered stop)")
+    if "steer" in experiments:
+        steer_pass(args, adapter, runner, futures, unit_obs, decode, save)
     del by_id
 
     failed = {u: [k for k, v in c.items() if v is False] for u, c in all_checks.items()

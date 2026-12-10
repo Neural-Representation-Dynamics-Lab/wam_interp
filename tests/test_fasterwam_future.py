@@ -286,6 +286,44 @@ def test_future_control_adapter_defaults_and_staleness(tiny, runner):
     assert torch.equal(avg.predict_action(request(a)).actions, expected)
 
 
+def test_future_control_adapter_eyes(tiny, runner):
+    from dataclasses import replace
+
+    from wam_interp.experiments.fasterwam_future import rgb_to_image
+
+    base, a, b, c = Base(tiny), obs(0), obs(1), obs(2)
+    with pytest.raises(ValueError):
+        FutureControlAdapter(base, runner, eyes="dream")                       # needs eyes_frame
+    with pytest.raises(ValueError):
+        FutureControlAdapter(base, runner, eyes="frozen", stale_every=2)
+    frozen = FutureControlAdapter(base, runner, eyes="frozen")
+    frozen.begin_episode(None)
+    first = frozen.predict_action(request(frozen.prepare_observation(a), 0))
+    assert torch.equal(first.actions, native(tiny, a, 0)) and first.metadata["eye_gap"] is None
+    second = frozen.predict_action(request(frozen.prepare_observation(b), 1))
+    assert torch.equal(second.actions, native(tiny, replace(b, image=a.image), 1))
+    assert second.metadata["eye_gap"]["all"] == pytest.approx(float((a.image - b.image).abs().mean()) * 127.5, rel=1e-5)
+    delayed = FutureControlAdapter(base, runner, eyes="delayed")
+    delayed.begin_episode(None)
+    delayed.predict_action(request(delayed.prepare_observation(a), 0))
+    second = delayed.predict_action(request(delayed.prepare_observation(b), 1))
+    assert torch.equal(second.actions, native(tiny, replace(b, image=a.image), 1))
+    third = delayed.predict_action(request(delayed.prepare_observation(c), 2))
+    assert torch.equal(third.actions, native(tiny, replace(c, image=b.image), 2))   # one replan old, not the first image
+    assert third.metadata["eye_gap"]["all"] == pytest.approx(float((b.image - c.image).abs().mean()) * 127.5, rel=1e-5)
+    dream = FutureControlAdapter(base, runner, eyes="dream", eyes_frame=2)
+    dream.begin_episode(None)
+    dream.predict_action(request(dream.prepare_observation(a), 0))
+    seen = rgb_to_image(runner.decode(runner.generate_video(a, seed=0))[2], a.image)
+    second = dream.predict_action(request(dream.prepare_observation(b), 1))
+    assert torch.equal(second.actions, native(tiny, replace(b, image=seen), 1)) and not torch.equal(seen, b.image)
+    chained = rgb_to_image(runner.decode(runner.generate_video(replace(b, image=seen), seed=1))[2], a.image)
+    third = dream.predict_action(request(dream.prepare_observation(c), 2))
+    assert torch.equal(third.actions, native(tiny, replace(c, image=chained), 2))    # dreams chain: eyes stay closed
+    dream.begin_episode(None)
+    assert torch.equal(dream.prepare_observation(c).image, c.image)               # a new episode opens the eyes
+
+
 def test_switching_adapter_switches_after_steps(tiny):
     base = Base(tiny)
     first, second = ClosedLoopKVAdapter(base), ClosedLoopKVAdapter(base, recipient_prompt="other")
@@ -342,6 +380,7 @@ def test_closed_loop_condition_grammar():
     parsed = kv.parse_closed_loop_condition("swap:Lall/kv/future@clean|shift=noise:4", COND)
     assert parsed["donor"] == "clean" and parsed["observation_shift"] == ("noise", 4)
     assert kv.parse_closed_loop_condition("stale:3", COND)["future_control"] == {"stale_every": 3}
+    assert kv.parse_closed_loop_condition("eyes:dream", COND) == {"future_control": {"eyes": "dream"}}
     assert kv.parse_closed_loop_condition("avgseed:4|prompt=2", COND) == {
         "future_control": {"average_n": 4}, "recipient_task": 2}
     assert kv.parse_closed_loop_condition("joint", COND) == {"joint": True}
@@ -464,7 +503,7 @@ def test_closed_loop_conditions_end_to_end_with_fake_simulator(monkeypatch, tmp_
     monkeypatch.setattr(kv, "suite_instructions", lambda suites: {s: [t.language for t in tasks] for s in suites})
 
     conditions = ["none#1", "joint", "none|prompt={told}", "swap:Lall/kv/future@task|prompt={told}",
-                  "swap:Lall/kv/future@task{told}:0.5", "swap:L4/kv/future@clean|shift={shift}", "stale:2", "avgseed:2|prompt=2", "denoise:1",
+                  "swap:Lall/kv/future@task{told}:0.5", "swap:L4/kv/future@clean|shift={shift}", "stale:2", "avgseed:2|prompt=2", "denoise:1", "eyes:dream", "eyes:frozen", "eyes:delayed",
                   "switch@4:none|prompt={told}=>swap:Lall/kv/future@task|prompt={told}#2",
                   "knockout:future@L4"]
     args = kv.parse_args(["--smoke-test", "--experiment", "none", "--suites", "libero_goal", "--task-ids", "0",
@@ -484,6 +523,10 @@ def test_closed_loop_conditions_end_to_end_with_fake_simulator(monkeypatch, tmp_
     switch = json.loads(Path(summaries[-2]["result_path"]).read_text())
     phases = [m["switch"]["phase"] for t in switch["tasks"] for e in t["trials"] for m in e["inference_metadata"]]
     assert phases[0] == "before" and phases[-1] == "after"
+    for eyes in ("eyes:dream", "eyes:frozen", "eyes:delayed"):
+        run = json.loads(Path(next(s["result_path"] for s in summaries if s["condition"] == eyes)).read_text())
+        gaps = [m["eye_gap"] for t in run["tasks"] for e in t["trials"] for m in e["inference_metadata"]]
+        assert gaps[0] is None and len(gaps) == 3 and all(g["all"] > 0 for g in gaps[1:])
 
 
 def test_empty_prompt_reaches_both_experts(runner):
@@ -715,12 +758,15 @@ def test_collect_captures_real_futures_from_the_exact_state(monkeypatch, tmp_pat
     with np.load(tmp_path / "rescue_ok" / "rescue" / f"{obs_id}__d6.npz") as z:
         assert all(bool(z[f"{a}__success"]) and int(z[f"{a}__steps"]) == 1 for a in sweep.RESCUE_ARMS)
     monkeypatch.setattr(Env, "check_success", lambda self: False)
-    args.experiment, args.obj_shifts = ["objy"], [0.0, 6.0]           # render-only object offset in the native chunk
+    # render-only object offset in the native chunk; 20 cm because the fixture's bowl rests inside the table box (hidden)
+    # and shows only once moved past the table edge (y 0.2 -> 0.4)
+    args.experiment, args.obj_shifts = ["objy"], [0.0, 20.0]
     _, oy, _ = sweep.collect(args, adapter, r, tmp_path / "objy", capture=True)
-    zero, six = oy[(obs_id, "scripted:objy_0")], oy[(obs_id, "scripted:objy_6")]
-    assert np.array_equal(zero["eef"], six["eef"]) and np.array_equal(zero["commands"], six["commands"])
-    assert np.array_equal(zero["frames"][0], six["frames"][0]) and not np.array_equal(zero["frames"][1:], six["frames"][1:])
-    assert np.allclose(six["object"], [0, 0.06, 0]) and zero["frames"].shape == six["frames"].shape
+    zero, moved = oy[(obs_id, "scripted:objy_0")], oy[(obs_id, "scripted:objy_20")]
+    assert np.array_equal(zero["eef"], moved["eef"]) and np.array_equal(zero["commands"], moved["commands"])
+    assert np.array_equal(zero["frames"][0], moved["frames"][0])
+    assert not np.array_equal(zero["frames"][1:], moved["frames"][1:])
+    assert np.allclose(moved["object"], [0, 0.2, 0]) and zero["frames"].shape == moved["frames"].shape
     args.experiment = ["tk"]                                          # telekinesis: only the bowl moves
     _, tk, _ = sweep.collect(args, adapter, r, tmp_path / "tk", capture=True)
     still, pz = tk[(obs_id, "scripted:tk_still")], tk[(obs_id, "scripted:tk_pz")]
@@ -798,6 +844,11 @@ def test_appearance_edits_change_the_render_only():
     <geom type="box" pos="-2 0 1" size=".01 3 1" material="walls_mat" contype="0" conaffinity="0"/>
     <geom type="box" pos="0 0 .4" size=".4 .4 .4" material="table_texture"/>
     <body pos="0 0 1.2"><freejoint/><geom type="box" size=".05 .05 .05"/></body>
+    <body name="robot0_link1" pos="0 -.25 1"><joint type="hinge" axis="1 0 0"/>
+      <geom type="box" size=".1 .1 .1" material="walls_mat" group="1" contype="0" conaffinity="0"/>
+      <geom type="box" size=".1 .1 .1" rgba="0 .5 0 0" group="0"/>
+      <body name="gripper0_hand" pos="0 .5 0"><geom type="box" size=".08 .08 .08" rgba=".2 .2 .9 1" group="1"/></body>
+    </body>
     <camera name="c" pos="1.6 0 1.6" xyaxes="0 1 0 -.6 0 .8"/></worldbody></mujoco>"""
     m, fresh = mujoco.MjModel.from_xml_string(xml), mujoco.MjModel.from_xml_string(xml)
     d, d2 = mujoco.MjData(m), mujoco.MjData(fresh)
@@ -808,10 +859,22 @@ def test_appearance_edits_change_the_render_only():
         renderer.update_scene(d, camera="c")
         return renderer.render().astype(np.int16)
 
-    base = shot()
+    def seen():
+        """Geom ids drawn by camera c."""
+        mujoco.mj_forward(m, d)
+        renderer.enable_segmentation_rendering()
+        renderer.update_scene(d, camera="c")
+        seg = renderer.render()                                    # [H, W, 2] (object id, object type)
+        renderer.disable_segmentation_rendering()
+        return set(seg[..., 0][seg[..., 1] == mujoco.mjtObj.mjOBJ_GEOM].tolist())
+
+    base, drawn = shot(), seen()
     for name in appearance.EDITS:
         undo = appearance.apply(m, name)
         assert np.abs(shot() - base).mean() > 1.0, name
+        if appearance.EDITS[name][0] == "hide":
+            hidden = set(appearance.hidden_geoms(m, name).tolist())
+            assert hidden & drawn and not hidden & seen(), name      # drawn before, not after
         for _ in range(30):
             mujoco.mj_step(m, d)
             mujoco.mj_step(fresh, d2)
@@ -822,3 +885,125 @@ def test_appearance_edits_change_the_render_only():
         assert np.abs(shot() - base).mean() < 0.05, name            # undo restores it (EGL repeats differ by ~0.001)
     with pytest.raises(KeyError):
         appearance._material(m, "no_such_material")
+
+
+def test_pooled_v_delta_recovers_a_per_frame_shift(runner):
+    """future_v_delta of a cache whose future V is shifted by a constant per latent frame returns that shift, and
+    add_future_v adds it back exactly; alpha 0 changes nothing and K is never touched."""
+    from wam_interp.experiments.future_units import add_future_v, future_v_delta
+
+    v = runner.video(obs(3), action_seed=0)
+    still, tpf = v["cache"], v["tokens_per_frame"]
+    frames = (v["video_seq_len"] - tpf) // tpf
+    shift = {i: torch.randn(frames, e["v"].shape[-1]) for i, e in enumerate(still) if e is not None}
+    moving = add_future_v(still, shift, 1.0, tpf)
+    delta = future_v_delta(moving, still, tpf)
+    assert set(delta) == set(shift) and all(torch.allclose(delta[i], shift[i], atol=1e-5) for i in shift)
+    assert caches_equal(add_future_v(still, delta, 0.0, tpf), still)
+    back = add_future_v(still, delta, 1.0, tpf)
+    assert all(torch.allclose(b["v"], m["v"], atol=1e-5) and torch.equal(b["k"], s["k"])
+               for b, m, s in zip(back, moving, still) if b is not None)
+    assert all(torch.equal(b["v"][:, :tpf], s["v"][:, :tpf]) for b, s in zip(back, still) if b is not None)
+
+
+def test_steer_and_mix_on_tiny_model(monkeypatch, tmp_path):
+    """steer: deltas from init-0 scenes steer held-out init-2 scenes (other tasks only); each source and alpha
+    changes the chunk. mix: alpha 0 / 1 are the two renders, 0.5 is neither, V-only differs from K/V."""
+    sys.path.insert(0, str(ROOT / "scripts" / "experiments"))
+    import fasterwam_future_sweep as sweep
+    import fasterwam_kv_sweep as kv
+
+    synth = kv.synthetic_observations
+
+    def split(n):
+        observations = synth(n)
+        for i, (_, o) in enumerate(observations):
+            o.metadata["init_state"] = 2 if i >= 2 else 0
+        return observations
+
+    monkeypatch.setattr(kv, "synthetic_observations", split)
+    sweep.main(["--smoke-test", "--experiment", "steer", "mix", "--unit-init-states", "0", "2", "--action-seeds", "1",
+                "--output", str(tmp_path)])
+    assert json.loads((tmp_path / "summary.json").read_text())["checks_failed"] == {}
+    steer = sorted((tmp_path / "arrays").glob("*__steer.npz"))
+    assert len(steer) == 2
+    rows = [json.loads(line) for line in (tmp_path / "rows.jsonl").read_text().splitlines()]
+    assert {r["steer_train_scenes"] for r in rows if r["experiment"] == "steer"} == {2}
+    assert {r["init_state"] for r in rows if r["experiment"] == "steer"} == {2}
+    with np.load(steer[0]) as z:
+        assert {"still__direct", "py_v0.3__direct", "pz_v0.3__v_swap", "py_v0.3__lto__a1", "pz_v0.3__rand__a-1",
+                "py_v0.3__own__native_a1", "delta_norm__py_v0.3"} <= set(z.files)
+        assert not np.array_equal(z["py_v0.3__lto__a1"], z["still__direct"])            # the delta bites
+        assert not np.array_equal(z["py_v0.3__lto__a2"], z["py_v0.3__lto__a1"])         # so does alpha
+        assert not np.array_equal(z["py_v0.3__rand__a1"], z["py_v0.3__lto__a1"])        # and the source
+        assert not np.array_equal(z["py_v0.3__lto__native_a1"], z["base"])
+    with np.load(tmp_path / "arrays" / "steer_train_deltas.npz") as z:
+        assert len(z.files) == 2 * 2 and all(z[k].ndim == 2 for k in z.files)
+    mix = sorted((tmp_path / "arrays").glob("*__mix.npz"))
+    assert len(mix) == 4
+    with np.load(mix[0]) as z:
+        assert np.array_equal(z["kv__a0"], z["pz_v0.3__direct"]) and np.array_equal(z["kv__a1"], z["py_v0.3__direct"])
+        assert not np.array_equal(z["kv__a0.5"], z["kv__a0"]) and not np.array_equal(z["kv__a0.5"], z["kv__a1"])
+        assert not np.array_equal(z["v__a1"], z["kv__a1"]) and "mid__direct" in z.files
+
+
+def test_body_edits_on_tiny_model(tmp_path):
+    """--body-edits: still and agentview-only renders with robot parts hidden are injected next to the plain ones;
+    the edited agentview changes the chunk, the wrist half and the targets are the plain still render's / motion's."""
+    sys.path.insert(0, str(ROOT / "scripts" / "experiments"))
+    import fasterwam_future_sweep as sweep
+
+    with pytest.raises(SystemExit):
+        sweep.main(["--smoke-test", "--experiment", "speed", "--body-edits", "hide_links", "--output", str(tmp_path)])
+    sweep.main(["--smoke-test", "--experiment", "speed", "--camera-split", "--body-edits", "hide_links", "hide_gripper",
+                "--action-seeds", "1", "--sigmas", "1", "0.5", "--output", str(tmp_path)])
+    summary = json.loads((tmp_path / "summary.json").read_text())
+    assert summary["checks_failed"] == {}
+    checks = json.loads((tmp_path / "checks.json").read_text())
+    assert all({"body_hidden/hide_links", "body_physics_identical/hide_gripper"} <= set(c) for c in checks.values())
+    with np.load(next((tmp_path / "arrays").glob("*__scripted.npz"))) as z:
+        assert {"scripted__still~hide_links__s0.5", "scripted__py_v0.45@agent~hide_gripper__s0.5"} <= set(z.files)
+        assert not np.array_equal(z["scripted__py_v0.1@agent~hide_links__s0.5"], z["scripted__py_v0.1@agent__s0.5"])
+        assert np.array_equal(z["scripted__py_v0.1@agent~hide_links__s1"], z["base"])
+        assert np.array_equal(z["target__scripted__py_v0.1@agent~hide_links"], z["target__scripted__py_v0.1"])
+
+
+def test_dream_on_tiny_model(monkeypatch, tmp_path):
+    """dream: chunks replanned at later states with the present image replaced. The real image reproduces the plain
+    chunk; every other image changes it; one-camera dreams are the dream in that camera and the present in the other;
+    the frozen image is the t = 0 frame of the executed capture chunk."""
+    sys.path.insert(0, str(ROOT / "scripts" / "experiments"))
+    import fasterwam_future_sweep as sweep
+
+    from wam_interp.experiments import future_units
+
+    with pytest.raises(SystemExit):
+        sweep.main(["--smoke-test", "--experiment", "dream", "--dream-frames", "9", "--output", str(tmp_path)])
+    seen, unit_fn = [], future_units.run_dream_unit
+
+    def spy(runner, prepared, **kw):
+        seen.append((kw["unit"], kw["images"]))
+        return unit_fn(runner, prepared, **kw)
+
+    monkeypatch.setattr(future_units, "run_dream_unit", spy)
+    sweep.main(["--smoke-test", "--experiment", "dream", "--action-seeds", "1", "--output", str(tmp_path)])
+    assert json.loads((tmp_path / "summary.json").read_text())["checks_failed"] == {}
+    checks = json.loads((tmp_path / "checks.json").read_text())
+    want = {"present_image_roundtrip", "present_matches_base", "dream_obs_matches_capture"}
+    assert len(checks) == 4 * 3 and all(want <= set(c) for c in checks.values())
+    files = sorted((tmp_path / "arrays").glob("*__dream.npz"))
+    assert len(files) == 4 * 3 and len(seen) == 4 * 3
+    with np.load(files[0]) as z:
+        chunks = [z["base"]] + [z[f"dream__{n}"] for n in sweep.DREAM_IMAGES]
+        assert all(not np.array_equal(x, y) for i, x in enumerate(chunks) for y in chunks[i + 1:])
+        assert z["pixdiff__present"] == 0 and all(z[f"pixdiff__{n}"] > 0 for n in sweep.DREAM_IMAGES)
+    for unit, im in seen:   # each pixel comes from the dream in one variant and from the present in the other
+        a, w, d, p = (im[k] for k in ("dream@agent", "dream@wrist", "dream", "present"))
+        assert (((a == d) & (w == p)) | ((a == p) & (w == d))).all()
+        assert not np.array_equal(a, d) and not np.array_equal(a, p)
+    by_scene = {}
+    for unit, im in seen:
+        by_scene.setdefault(unit["obs_id"], []).append(im)
+    for ims in by_scene.values():   # one frozen frame per scene; frames 2 and 8 are in different latent frames
+        assert all(np.array_equal(i["frozen"], ims[0]["frozen"]) for i in ims)
+        assert not np.array_equal(ims[0]["dream"], ims[-1]["dream"])

@@ -491,15 +491,27 @@ class FutureControlAdapter:
     ``average_n``: mean cache over video seeds ``seed + offset * j``, j < n (n=1 is native).
     ``stale_every``: recompute the cache only every n-th inference call of an
     episode and reuse it in between (the action expert still gets fresh proprio).
+    ``eyes``: what every call after an episode's first sees in place of the camera image (proprio stays real):
+    "frozen", the episode's first image; "delayed", the camera image the previous call saw (one replan old);
+    "dream", frame ``eyes_frame`` (replan interval / video stride) of the decoded video the previous call generated
+    from what it saw, i.e. eyes closed after t = 0. Each call's metadata
+    gets ``eye_gap``: mean |image used - camera image| in gray levels, whole image and left / right halves.
     With defaults it reproduces native inference. ``recorder`` (a ``TrajRecorder``)
     sees every episode start, env step and replan.
     """
 
     def __init__(self, base: Any, runner: Any, *, denoise_steps: int = 0, average_n: int = 1, stale_every: int = 1,
                  recipient_prompt: str | None = None, seed_offset: int = 1000,
-                 observation_shift: tuple[str, int] | None = None):
+                 observation_shift: tuple[str, int] | None = None, eyes: str = "camera", eyes_frame: int = 0):
         if average_n < 1 or stale_every < 1:
             raise ValueError("average_n and stale_every must be >= 1")
+        if eyes not in ("camera", "frozen", "delayed", "dream"):
+            raise ValueError(f"unknown eyes {eyes!r}")
+        if eyes != "camera" and (denoise_steps, average_n, stale_every, observation_shift) != (0, 1, 1, None):
+            raise ValueError("eyes needs the native video pass")
+        if eyes == "dream" and eyes_frame < 1:
+            raise ValueError("eyes='dream' needs eyes_frame >= 1")
+        self.eyes, self.eyes_frame = eyes, int(eyes_frame)
         self.base, self.model, self.runner = base, base.model, runner
         self.denoise_steps, self.average_n, self.stale_every = int(denoise_steps), int(average_n), int(stale_every)
         self.recipient_prompt, self.seed_offset = recipient_prompt, int(seed_offset)
@@ -512,7 +524,7 @@ class FutureControlAdapter:
         return self.base.inference_defaults()
 
     def begin_episode(self, observation):
-        self._calls, self._cache = 0, None
+        self._calls, self._cache, self._eye, self._seen = 0, None, None, None
         if self.recorder is not None:
             self.recorder.begin(observation)
 
@@ -527,7 +539,12 @@ class FutureControlAdapter:
             self._clean, prepared = self.shift(self.base, observation)    # clean kept for the recorder
         else:
             prepared = self.base.prepare_observation(observation)
-        return prepared if self.recipient_prompt is None else dc_replace(prepared, prompt=self.recipient_prompt)
+        if self.recipient_prompt is not None:
+            prepared = dc_replace(prepared, prompt=self.recipient_prompt)
+        self._seen = None
+        if self._eye is not None:                                  # eyes closed: keep the camera image for eye_gap
+            self._seen, prepared = prepared.image, dc_replace(prepared, image=self._eye)
+        return prepared
 
     def postprocess_actions(self, actions, *, environment):
         return self.base.postprocess_actions(actions, environment=environment)
@@ -552,11 +569,29 @@ class FutureControlAdapter:
                 self.recorder.replan(request.observation, seed, out, self._clean if self.shift is not None else None)
         else:
             out = r.run(request.observation, seed=seed, cache_override=self._cache)
+        gap = None
+        if self.eyes != "camera":
+            from wam_interp.experiments.fasterwam_future import rgb_to_image
+
+            image = request.observation.image
+            if self._seen is not None:
+                diff = (image.float() - self._seen.float()).abs() * 127.5      # gray levels, [..., 3, H, W]
+                half = diff.shape[-1] // 2
+                gap = {"all": float(diff.mean()), "left": float(diff[..., :half].mean()),
+                       "right": float(diff[..., half:].mean())}
+            if self.eyes == "dream":
+                frames = r.decode(r.generate_video(request.observation, seed=seed))    # uint8 [T, H, W, 3]
+                self._eye = rgb_to_image(frames[self.eyes_frame], image)
+            elif self.eyes == "delayed":
+                self._eye = image if self._seen is None else self._seen
+            elif self._eye is None:
+                self._eye = image
         self._calls += 1
         metadata = {"backend": self.name, "seed": seed, "future_control": {
             "denoise_steps": self.denoise_steps, "average_n": self.average_n, "stale_every": self.stale_every,
             "fresh_cache": fresh, "recipient_prompt": self.recipient_prompt,
-            "observation_shift": None if self.shift is None else list(self.shift.spec)}}
+            "observation_shift": None if self.shift is None else list(self.shift.spec), "eyes": self.eyes},
+            "eye_gap": gap}
         return InferenceResult(actions=out.actions, metadata=metadata, trace=[])
 
 

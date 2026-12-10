@@ -9,7 +9,8 @@ expert reads it.
 --future correct scripts the object Fast-WAM itself places first in the task. --future wrong scripts an object
 the task does not use, put in the same region. --future native builds the correct clip but keeps the generated
 future, so its episodes must equal the normal run's. Once the scripted object is in its region and let go in the
-live episode, the remaining calls keep the generated future.
+live episode, the remaining calls keep the generated future. In the moka pot tasks the calls before what Fast-WAM
+does first (e7_pick_place.AFTER) also keep it.
 
 The two runs of a replaced call, the checks on the clip and the handling of the GL context and numpy state are
 those of e7_fastwam_rescue.py.
@@ -31,7 +32,7 @@ import e7_future_ablation as e7
 import wam_interp.evaluations.LIBERO_PLUS.runner as plus_runner
 from e7_fastwam_normal import TASK, load_adapter
 from e7_fastwam_rescue import FRAME_STEPS, RescuePolicy, RescueRecorder, SceneCopy, encode
-from e7_pick_place import PickPlace, scripted_goal, scripted_objects
+from e7_pick_place import PickPlace, scripted_after, scripted_goal, scripted_objects
 from wam_interp.evaluations._libero_rollout import _episode_seed
 from wam_interp.evaluations.LIBERO_PLUS import LiberoPlusEvalConfig, evaluate_libero_plus
 from wam_interp.evaluations.LIBERO_PLUS.environment import identify_benchmark
@@ -51,9 +52,10 @@ class ScriptedPolicy(RescuePolicy):
         self.finish()
         seeds = (_episode_seed(self.base_seed, task_id, 0), _episode_seed(self.base_seed, task_id, trial_index))
         task = self.suite.get_task(task_id)
+        after = scripted_after(task.name)
         self.episode = SimpleNamespace(live=env, scene=SceneCopy(env, task, self.resolution, *seeds),
                                        goal=scripted_goal(env, task.name, self.future == "wrong"), placed=False,
-                                       calls=0)
+                                       after=after, started=after is None, calls=0)
 
     def predict_action(self, request):
         episode, model = self.episode, self.adapter.model
@@ -61,9 +63,10 @@ class ScriptedPolicy(RescuePolicy):
             normal = self.adapter.predict_action(request)
         generated = own["original"]
         live = PickPlace(episode.live, episode.goal)
+        episode.started = episode.started or bool(episode.live.env._eval_predicate(list(episode.after)))
         episode.placed = episode.placed or live.placed()
-        if episode.placed:
-            normal.metadata["scripted"] = {"replaced": False}
+        if episode.placed or not episode.started:
+            normal.metadata["scripted"] = {"replaced": False, **({} if episode.started else {"waiting": True})}
             return normal
 
         script = PickPlace(episode.scene.env, episode.goal)
@@ -122,6 +125,8 @@ def main():
                    for v in args.task_ids}
     except ValueError as error:
         parser.error(str(error))
+    if None in objects.values():
+        parser.error("--future wrong needs an unused object in every task")
 
     adapter = load_adapter(args.checkpoint, args.dataset_stats)
     policy = ScriptedPolicy(adapter, future=args.future, base_seed=args.seed, suite=suite,

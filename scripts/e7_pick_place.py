@@ -4,12 +4,14 @@ PickPlace takes every decision from the current simulator state, so it can start
 and be rebuilt at every call: with the object on the table it moves above it, descends, closes and lifts; with
 the object in the gripper it carries it over its goal region, lowers it and lets go. Narrow objects are grasped
 from above across their body, objects wider than the gripper (the mugs) by the rim, beside the handle, where
-Fast-WAM takes them.
+Fast-WAM takes them, and the moka pots by the root of the handle, as Fast-WAM does. In the moka pot tasks the
+script is for the pot Fast-WAM fails on, from when it has done what it does first (AFTER).
 
 Run alone it checks the script from evaluation starts, without a model: the reset and warm-up of the runner,
 then the script for the task's object (correct) and for an object the task does not use (wrong), rebuilt every
 --replan-steps steps. A run passes if the object is placed within --max-steps, still placed 20 steps later,
-and no other object has moved more than 2 cm.
+and no other object has moved more than 2 cm. In the moka pot tasks it starts instead from the first state of
+Fast-WAM's own rollout (--rollouts) in which the step before is done, and has no wrong arm.
 
     python scripts/e7_pick_place.py --seed 52 --task-ids 142 311 --output-dir results/e7_scripted_check
 """
@@ -38,10 +40,17 @@ PAD_DEPTH = 0.03  # grip site below the object's top in a body grasp
 # A rim grasp goes where Fast-WAM grasps the white mug by its wall (101 of its 150 successful grasps, most others
 # take the handle): a median 36 degrees counterclockwise from the handle seen from above, 3.1 cm below the top.
 RIM_FROM_HANDLE, RIM_DEPTH = np.radians(36.0), 0.031
+# Fast-WAM grasps the moka pot at the root of its handle (a pad on the handle in 90 of its 124 grasps in successful
+# rollouts of tasks 2 and 8): the grip site a median 4.6 cm toward the handle and 4.2 cm above the pot's centre,
+# in the pot's frame, the fingers closing across the handle.
+HANDLE_GRIP = {"moka_pot": np.array([0.0, 0.046, 0.042])}
+# Where Fast-WAM puts the second moka pot on the stove, from the centre of the cook region (median of 41).
+SECOND_SPOT = np.array([0.05, 0.04])
 CLEARANCE, RELEASE = 0.03, 0.01  # above the other objects while moving, above the region when letting go
 XY_TOLERANCE, Z_TOLERANCE, YAW_TOLERANCE = 0.008, 0.006, 0.1
 
-# The object Fast-WAM itself places first in each task, and an object of the scene the task does not use.
+# The object Fast-WAM itself places first in each task (in the moka pot tasks the pot it fails on), and an object
+# of the scene the task does not use (None: no wrong arm).
 OBJECTS = {
     "LIVING_ROOM_SCENE1_put_both_the_alphabet_soup_and_the_cream_cheese_box_in_the_basket":
         ("alphabet_soup_1", "tomato_sauce_1"),
@@ -53,6 +62,13 @@ OBJECTS = {
         ("porcelain_mug_1", "red_coffee_mug_1"),
     "LIVING_ROOM_SCENE6_put_the_white_mug_on_the_plate_and_put_the_chocolate_pudding_to_the_right_of_the_plate":
         ("porcelain_mug_1", "red_coffee_mug_1"),
+    "KITCHEN_SCENE3_turn_on_the_stove_and_put_the_moka_pot_on_it": ("moka_pot_1", None),
+    "KITCHEN_SCENE8_put_both_moka_pots_on_the_stove": ("moka_pot_1", None),
+}
+# What Fast-WAM does first in the moka pot tasks, every time it succeeds; the script starts once it holds.
+AFTER = {
+    "KITCHEN_SCENE3_turn_on_the_stove_and_put_the_moka_pot_on_it": ("turnon", "flat_stove_1"),
+    "KITCHEN_SCENE8_put_both_moka_pots_on_the_stove": ("on", "moka_pot_2", "flat_stove_1_cook_region"),
 }
 SIGNS = np.array([[x, y, z] for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)])
 
@@ -64,10 +80,17 @@ def scripted_objects(task_name):
     raise ValueError(f"{task_name} has no scripted objects")
 
 
+def scripted_after(task_name):
+    """The predicate that has to hold before the script starts, or None."""
+    return next((goal for name, goal in AFTER.items() if task_name.startswith(name)), None)
+
+
 def scripted_goal(env, task_name, wrong=False):
     """The BDDL predicate the scripted object must end in: the task's own for its first object, and the same
     region for the wrong object."""
     first, unused = scripted_objects(task_name)
+    if wrong and unused is None:
+        raise ValueError(f"{task_name} has no wrong object")
     predicate, _, region = next(goal for goal in env.env.parsed_problem["goal_state"] if goal[1] == first)
     return predicate, unused if wrong else first, region
 
@@ -97,6 +120,11 @@ class PickPlace:
         region = goal[2]
         self.container = region if region in self.geoms else self.owner(
             self.model.site_bodyid[self.env.sim.model.site_name2id(region)])
+        if self.container is None:  # the region of a fixture, the stove: its geoms count like an object's
+            self.roots.update({self.env.obj_body_id[name]: name for name in self.env.fixtures_dict})
+            self.container = self.owner(self.model.site_bodyid[self.env.sim.model.site_name2id(region)])
+            self.geoms[self.container] = [geom for geom in range(self.model.ngeom) if self.model.geom_contype[geom]
+                                          and self.owner(self.model.geom_bodyid[geom]) == self.container]
 
     def owner(self, body):
         """The object a body belongs to, or None."""
@@ -158,7 +186,7 @@ class PickPlace:
             target, axis, grip = self.place(eef)
         elif self.placed() and self.touches(self.obj)[0]:  # set down but still on the hand: rising would lift it
             target, axis, grip = eef, None, OPEN
-        elif self.placed() or any(self.carried(name) for name in self.geoms if name != self.obj):
+        elif self.placed() or any(self.carried(name) for name in self.env.objects_dict if name != self.obj):
             target, axis, grip = np.r_[eef[:2], self.clear() + FINGERTIP], None, OPEN
         else:
             target, axis, grip = self.pick(eef, frame)
@@ -182,6 +210,8 @@ class PickPlace:
         closing = horizontal(frame[:, 0]) if axis is None else axis
         entry = point + self.sidestep(point, closing, eef) if slide else point
         travel = self.clear() + FINGERTIP
+        if self.obj.rsplit("_", 1)[0] in HANDLE_GRIP:  # the handle is below the pot's top: pass over the pot too
+            travel = max(travel, self.corners(self.obj)[:, 2].max() + CLEARANCE + FINGERTIP)
         low = eef[2] < travel - 0.01
         off = np.linalg.norm(point[:2] - eef[:2])
         turned = abs(closing @ horizontal(frame[:, 0])) > np.cos(YAW_TOLERANCE)
@@ -223,9 +253,12 @@ class PickPlace:
 
     def grasp(self, frame):
         """Where the grip site goes to grasp the object, the direction the fingers close along (None: any), and
-        whether the hand may come down beside it and slide in, which a rim grasp may not."""
-        corners = self.corners(self.obj)
+        whether the hand may come down beside it and slide in, which a rim or handle grasp may not."""
         position, matrix = self.pose(self.obj)
+        handle = HANDLE_GRIP.get(self.obj.rsplit("_", 1)[0])
+        if handle is not None:
+            return position + matrix @ handle, horizontal(matrix[:, 0]), False
+        corners = self.corners(self.obj)
         local = (corners - position) @ matrix
         low, high = local.min(0), local.max(0)
         top, bottom = corners[:, 2].max(), corners[:, 2].min()
@@ -262,12 +295,18 @@ class PickPlace:
         return np.r_[point[:2], top - RIM_DEPTH], side, False
 
     def region(self):
-        """Where the object's body has to be, and the top of what it is put in or on."""
+        """Where the object's body has to be, and the top of what it is put in or on. On the stove with the other
+        moka pot already on it, the spot where Fast-WAM puts the second pot."""
         name = self.goal[2]
         if name in self.geoms:
             centre = self.pose(name)[0]
         else:
-            centre = self.data.site_xpos[self.env.sim.model.site_name2id(name)]
+            site = self.env.sim.model.site_name2id(name)
+            centre = self.data.site_xpos[site]
+            if self.container in self.env.fixtures_dict and any(
+                    self.env._eval_predicate([self.goal[0], other, name])
+                    for other in self.env.objects_dict if other != self.obj):
+                centre = centre + self.data.site_xmat[site].reshape(3, 3)[:, :2] @ SECOND_SPOT
         return centre[:2], self.corners(self.container)[:, 2].max()
 
     def place(self, eef):
@@ -284,6 +323,17 @@ class PickPlace:
         if low:
             return np.r_[eef[:2], carry], None, CLOSE
         return np.r_[goal, carry], None, CLOSE
+
+
+def first_after(env, states, after):
+    """Index of the first saved state of an episode in which the predicate holds."""
+    sim = env.env.sim
+    for index, state in enumerate(states):
+        sim.set_state_from_flattened(state)
+        sim.forward()
+        if env.env._eval_predicate(list(after)):
+            return index
+    raise ValueError(f"{' '.join(after)} never holds in this rollout")
 
 
 def check(env, goal, replan_steps, max_steps):
@@ -318,6 +368,8 @@ def main():
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--replan-steps", type=int, default=e7.PROTOCOL["replan_steps"])
     parser.add_argument("--max-steps", type=int, default=400)
+    parser.add_argument("--rollouts", type=Path,
+                        help="Fast-WAM's rollouts of these seeds (seed<seed>_<variant>_0.npz), for the moka pot tasks")
     args = parser.parse_args()
     runs = args.output_dir / "runs"
     runs.mkdir(parents=True, exist_ok=True)
@@ -327,7 +379,8 @@ def main():
     for variant in args.task_ids:
         task = suite.get_task(variant)
         seed = _episode_seed(args.seed, variant, 0)
-        for arm in ("correct", "wrong"):
+        after = scripted_after(task.name)
+        for arm in ("correct", "wrong") if scripted_objects(task.name)[1] else ("correct",):
             # the runner's episode: environment, seed, reset and warm-up
             env = create_libero_environment(task, e7.PROTOCOL["camera_resolution"], seed)
             env.seed(seed)
@@ -335,11 +388,17 @@ def main():
             env.set_init_state(initial_states_for_variant(suite, variant)[0])
             for _ in range(e7.PROTOCOL["num_steps_wait"]):
                 env.step(LIBERO_DUMMY_ACTION)
+            start = None
+            if after is not None:
+                policy = np.load(args.rollouts / f"seed{args.seed}_{variant}_0.npz")["states"]
+                start = first_after(env, policy, after)
+                env.set_init_state(policy[start])
             record, actions, states = check(env, scripted_goal(env, task.name, arm == "wrong"),
                                             args.replan_steps, args.max_steps)
             env.close()
             np.savez_compressed(runs / f"seed{args.seed}_{variant}_{arm}.npz", actions=actions, states=states)
-            records.append({"variant": variant, "seed": args.seed, "arm": arm, "task": task.name, **record})
+            records.append({"variant": variant, "seed": args.seed, "arm": arm, "task": task.name,
+                            "start_step": start, **record})
             print(f"{variant} {arm} placed_at {record['placed_at']} passed {record['passed']}", flush=True)
     (args.output_dir / f"check_seed{args.seed}.json").write_text(json.dumps(records, indent=1))
     passed = sum(record["passed"] for record in records)

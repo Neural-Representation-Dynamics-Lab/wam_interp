@@ -410,6 +410,15 @@ def test_vlm_margins_and_question_table():
     assert vlm.QUESTIONS[(2, "turnon flat_stove_1")][0] != vlm.QUESTIONS[(8, "turnon flat_stove_1")][0]  # two types
 
 
+def test_ood_gate_only_keeps_questions_present_and_passing_in_the_factor():
+    passed, failed = {"pass": True}, {"pass": False}
+    overall = {"mug": passed, "bowl": passed, "stove": failed, "plate": passed}
+    factor = {"bowl": passed, "stove": passed, "plate": failed}
+    assert run.passing_questions(overall, factor) == {"bowl"}
+    assert run.passing_questions(overall, {}) == set()
+    assert run.passing_questions(overall, overall) == {"mug", "bowl", "plate"}
+
+
 def test_gate_type_is_question_text_pooled_across_tasks(tmp_path):
     eps = [write(tmp_path, task=0), write(tmp_path, task=7)]
     g = goal.vlm_gate(eps, measured(eps))

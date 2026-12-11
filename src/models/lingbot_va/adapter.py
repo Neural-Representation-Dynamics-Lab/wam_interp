@@ -34,7 +34,8 @@ class LingBotVAAdapter:
         self.model.compute_kv_cache(frames, executed_chunk)
         self._checkpoint = None
 
-    def predict_action(self, request, recorder=None):
+    def predict_action(self, request, recorder=None, action_seed=None):
+        """request.seed seeds the video noise, and the action noise unless action_seed is given."""
         import torch
 
         if self.model.prompt_embeds is None:
@@ -52,6 +53,9 @@ class LingBotVAAdapter:
         generator = None
         if request.seed is not None:
             generator = torch.Generator(device=self.model.device).manual_seed(int(request.seed))
+        action_generator = None
+        if action_seed is not None:
+            action_generator = torch.Generator(device=self.model.device).manual_seed(int(action_seed))
         frame_st_id = self.model.frame_st_id
         init_frames = [request.observation.image] if frame_st_id == 0 else None
 
@@ -64,7 +68,7 @@ class LingBotVAAdapter:
                 capture_module_outputs(self.model.transformer, request.trace_modules, recorder):
             actions, _latents = self.model.infer_chunk(
                 init_frames, generator=generator,
-                num_inference_steps=int(request.num_inference_steps))
+                num_inference_steps=int(request.num_inference_steps), action_generator=action_generator)
         metadata = {
             "backend": self.name,
             "condition": request.condition,
@@ -77,6 +81,7 @@ class LingBotVAAdapter:
             "video_exec_step": cfg.video_exec_step,
             "guidance_scale": cfg.guidance_scale,
             "seed": request.seed,
+            "action_seed": action_seed,
             "observation": request.observation.metadata,
         }
         return InferenceResult(

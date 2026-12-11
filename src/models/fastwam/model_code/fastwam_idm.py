@@ -371,6 +371,7 @@ class FastWAMIDM(FastWAMJoint):
         rand_device: str = "cpu",
         tiled: bool = False,
         compile_action_infer: bool = False,
+        action_seed: Optional[int] = None,
     ) -> dict[str, Any]:
         del negative_prompt, text_cfg_scale
         self.eval()
@@ -410,7 +411,9 @@ class FastWAMIDM(FastWAMJoint):
         latent_w = width // self.vae.upsampling_factor
 
         video_generator = None if seed is None else torch.Generator(device=rand_device).manual_seed(seed)
-        action_generator = None if seed is None else torch.Generator(device=rand_device).manual_seed(seed)
+        # wam_interp: action_seed seeds the action noise apart from the video noise (None: seed, as upstream).
+        action_generator = None if seed is None else torch.Generator(device=rand_device).manual_seed(
+            seed if action_seed is None else action_seed)
         latents_video = torch.randn(
             (1, self.vae.model.z_dim, latent_t, latent_h, latent_w),
             generator=video_generator,

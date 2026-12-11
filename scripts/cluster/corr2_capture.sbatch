@@ -20,38 +20,53 @@ case " $* " in *" --variants "*) PLUS=1;; *) PLUS=0;; esac
 REPO="${SLURM_SUBMIT_DIR:-$PWD}"
 [ -d "$REPO/src" ] || REPO="${REPO/#\/nethome\//\/nethome-instruction\/}"
 HOME_DIR="$HOME"; ls "$HOME_DIR" >/dev/null 2>&1 || HOME_DIR="${HOME/#\/nethome\//\/nethome-instruction\/}"
-RESULTS="$HOME_DIR/kv_results/corr2/$RUN"
+RESULTS="${CORR2_CLOUD_OUTPUT:-$HOME_DIR/kv_results/corr2/$RUN}"
 [ ! -e "$RESULTS/episodes" ] || { echo "$RESULTS already has episodes"; exit 2; }
 mkdir -p "$RESULTS"
-SCRATCH="/dev/shm/${USER}-corr2-${SLURM_JOB_ID}"; mkdir -p "$SCRATCH"
-cleanup() { rm -rf "$SCRATCH"; }; trap cleanup EXIT; trap 'cleanup; exit 143' TERM INT
+SCRATCH="${CORR2_CLOUD_SCRATCH:-/dev/shm/${USER}-corr2-${SLURM_JOB_ID:-local}}"; mkdir -p "$SCRATCH"
+if [ -z "${CORR2_CLOUD_SCRATCH:-}" ]; then
+  cleanup() { rm -rf "$SCRATCH"; }; trap cleanup EXIT; trap 'cleanup; exit 143' TERM INT
+fi
 
 # Stop 10 min before the walltime so the node is not drained by a failed kill (vault Futurama README).
 left() { local t=$1 d=0 a b c; case $t in *-*) d=${t%%-*}; t=${t#*-};; esac; IFS=: read -r a b c <<< "$t"
   if [ -z "$c" ]; then echo $(( 10#$d * 86400 + 10#$a * 60 + 10#$b )); else echo $(( 10#$d * 86400 + 10#$a * 3600 + 10#$b * 60 + 10#$c )); fi; }
-STOP=$(( $(date +%s) + $(left "$(squeue -h -j "$SLURM_JOB_ID" -o %L)") - 600 ))
+if [ -n "${CORR2_CLOUD_STOP:-}" ]; then STOP=$CORR2_CLOUD_STOP; else
+  STOP=$(( $(date +%s) + $(left "$(squeue -h -j "$SLURM_JOB_ID" -o %L)") - 600 ))
+fi
 
 export UV_CACHE_DIR="$SCRATCH/uv" UV_PYTHON_INSTALL_DIR="$SCRATCH/py" HF_HOME="$SCRATCH/hf" XDG_CACHE_HOME="$SCRATCH/xdg"
 export TORCHINDUCTOR_CACHE_DIR="$SCRATCH/inductor" TRITON_CACHE_DIR="$SCRATCH/triton"
 export MUJOCO_GL=egl PYOPENGL_PLATFORM=egl LIBERO_CONFIG_PATH="$SCRATCH/libero_config"
 export PYTHONUNBUFFERED=1 TOKENIZERS_PARALLELISM=false HF_HUB_DOWNLOAD_TIMEOUT=60 HF_HUB_DISABLE_XET=1
 # GPUs are not bound to jobs on the L40 / L40S nodes: take the least used card for CUDA and EGL.
-export CUDA_VISIBLE_DEVICES=$(nvidia-smi --query-gpu=index,memory.used --format=csv,noheader,nounits | sort -t, -k2 -n | head -1 | cut -d, -f1)
+export CUDA_VISIBLE_DEVICES="${CORR2_CLOUD_GPU:-$(nvidia-smi --query-gpu=index,memory.used --format=csv,noheader,nounits | sort -t, -k2 -n | head -1 | cut -d, -f1)}"
 export MUJOCO_EGL_DEVICE_ID=$CUDA_VISIBLE_DEVICES
-UV="$HOME_DIR/.local/bin/uv"
+UV="${CORR2_CLOUD_UV:-$HOME_DIR/.local/bin/uv}"
 if [ "$(uname -m)" = aarch64 ]; then  # DGX Spark (GB10): the home uv is x86_64
   curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR="$SCRATCH/uvbin" UV_NO_MODIFY_PATH=1 sh >/dev/null
   UV="$SCRATCH/uvbin/uv"
 fi
-echo "host=$(hostname) job=$SLURM_JOB_ID gpu=$CUDA_VISIBLE_DEVICES results=$RESULTS args=$*"
+echo "host=$(hostname) job=${SLURM_JOB_ID:-$RUN} gpu=$CUDA_VISIBLE_DEVICES results=$RESULTS args=$*"
 nvidia-smi --query-gpu=index,name,memory.used,memory.total --format=csv | tee "$RESULTS/nvidia-smi.csv"
 
-cp -r "$REPO" "$SCRATCH/wam_interp" && cd "$SCRATCH/wam_interp"
+if [ -n "${CORR2_CLOUD_SCRATCH:-}" ]; then
+  mkdir "$SCRATCH/wam_interp"
+  git -C "$REPO" archive HEAD | tar -x -C "$SCRATCH/wam_interp"
+else
+  cp -r "$REPO" "$SCRATCH/wam_interp"
+fi
+cd "$SCRATCH/wam_interp"
 find src scripts tests -name '*.py' -o -name '*.sbatch' -o -name '*.sh' | sort | xargs sha256sum > "$RESULTS/source_sha256.txt"
 
 T0=$(date +%s)
-"$UV" venv --python 3.10 "$SCRATCH/venv" -q && . "$SCRATCH/venv/bin/activate"
-"$UV" pip install -q torch==2.7.1 torchvision==0.22.1 --index-url https://download.pytorch.org/whl/cu128
+"$UV" venv --python "${CORR2_CLOUD_PYTHON:-3.10}" "$SCRATCH/venv" -q
+. "$SCRATCH/venv/bin/activate"
+if [ -n "${CORR2_CLOUD_SCRATCH:-}" ]; then
+  "$UV" pip install -q torch torchvision
+else
+  "$UV" pip install -q torch==2.7.1 torchvision==0.22.1 --index-url https://download.pytorch.org/whl/cu128
+fi
 . scripts/cluster/libero_env.sh
 libero_env lingbot_va "$PLUS"
 "$UV" pip freeze > "$RESULTS/pip_freeze.txt"
@@ -67,8 +82,11 @@ download() {
   done
   return 1
 }
-download > "$SCRATCH/download.log" 2>&1 &
-DL=$!
+if [ "${CORR2_CLOUD_PREFLIGHT:-0}" != 1 ]; then
+  download > "$SCRATCH/download.log" 2>&1 &
+  DL=$!
+  trap 'kill "$DL" 2>/dev/null || true' ERR
+fi
 
 if [ "$PLUS" = 1 ]; then
   libero_plus_assets
@@ -76,6 +94,7 @@ if [ "$PLUS" = 1 ]; then
 fi
 python -m pytest -q -s -p no:cacheprovider tests/test_corr_capture.py "$PRE" \
   tests/test_lingbot_repeat.py 2>&1 | tee "$RESULTS/preflight.txt"  # pipefail: a failure ends the job
+if [ "${CORR2_CLOUD_PREFLIGHT:-0}" = 1 ]; then exit 0; fi
 wait "$DL" || { cat "$SCRATCH/download.log"; echo "checkpoint download failed"; exit 1; }
 echo "checkpoint ready in $(( $(date +%s) - T0 ))s ($(du -sh "$CK" | cut -f1))"
 

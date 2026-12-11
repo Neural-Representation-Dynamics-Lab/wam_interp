@@ -20,6 +20,8 @@ depth). Their code stays on the branch.
 
 For a standalone x86-64 Linux GPU, see the [cloud setup and migration commands](corr2_cloud.md).
 
+The 11–12 December A100 run completed all 49 LIBERO-Plus and 20 LIBERO-10 episodes. The write-up records the results, validation, and remaining labeling work. [Run summary and JSON results](../experiment_results/lingbot_corr2_cloud/README.md)
+
 ## Code and environment
 
 Branch `corr2` on `psamin/wam_interp`: CORR2 capture, measure and analysis code, readers (`scripts/corr2_confirm`) and

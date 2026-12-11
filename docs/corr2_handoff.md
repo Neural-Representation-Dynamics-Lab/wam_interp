@@ -18,6 +18,8 @@ Fast-WAM IDM run (in and out of distribution).
 Cut after a review (2026-12-06), do not run: F1R (video vs language at other replan rates) and DEPTH1 (video denoising
 depth). Their code stays on the branch.
 
+For a standalone x86-64 Linux GPU, see the [cloud setup and migration commands](corr2_cloud.md).
+
 ## Code and environment
 
 Branch `corr2` on `psamin/wam_interp`: CORR2 capture, measure and analysis code, readers (`scripts/corr2_confirm`) and

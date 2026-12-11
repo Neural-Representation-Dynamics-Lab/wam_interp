@@ -14,7 +14,7 @@ case ${1:-} in
         [[ $# == 1 ]] || { usage; exit 2; }
         [[ -d $scratch_root ]] || exit 0
         for dir in "$scratch_root"/job.*; do
-            [[ -d $dir && ! -L $dir && -O $dir && -f $dir/.corr2-job ]] || continue
+            [[ -d $dir && ! -L $dir && -O $dir && -f $dir/.corr2-job && ! -L $dir/.corr2-job ]] || continue
             ( flock -n 9 || exit 0; rm -rf -- "$dir"; echo "Removed $dir" ) 9<"$dir/.corr2-job"
         done
         exit 0 ;;
@@ -70,7 +70,8 @@ case "$mode" in
         args+=(--seed 42 --branch-every 0 --video-seeds 4 --action-seeds 2) ;;
     measure)
         [[ $# == 2 && ( $1 == ood || $1 == idb ) ]] || fail "Specify ood or idb, then a directory containing assembled episodes."
-        export EPISODES=$(realpath -e "$2")
+        EPISODES=$(realpath -e "$2")
+        export EPISODES
         stage=measure; name=an-$1; args=()
         # Compare episode stems to the registered design before spending GPU time.
         python3 - "$1" "$EPISODES" <<'PY'
@@ -98,7 +99,8 @@ case "$results_root/" in "$scratch_root/"*|"$repo/"*) fail "Choose durable resul
 case "$scratch_root/" in "$results_root/"*|"$repo/"*) fail "Choose scratch outside the checkout and results tree." ;; esac
 export CORR2_CLOUD_OUTPUT="$results_root/$name"
 mkdir -- "$CORR2_CLOUD_OUTPUT" || fail "Result directory already exists: $CORR2_CLOUD_OUTPUT"
-export CORR2_CLOUD_SCRATCH=$(mktemp -d "$scratch_root/job.XXXXXXXX")
+CORR2_CLOUD_SCRATCH=$(mktemp -d "$scratch_root/job.XXXXXXXX")
+export CORR2_CLOUD_SCRATCH
 exec 9>"$CORR2_CLOUD_SCRATCH/.corr2-job"
 flock -n 9
 finish() {

@@ -57,6 +57,7 @@ else
   cp -r "$REPO" "$SCRATCH/wam_interp"
 fi
 cd "$SCRATCH/wam_interp"
+if [ -n "${CORR2_CLOUD_SCRATCH:-}" ]; then . scripts/cluster/corr2_cloud/egl.sh; fi
 find src scripts tests -name '*.py' -o -name '*.sbatch' -o -name '*.sh' | sort | xargs sha256sum > "$RESULTS/source_sha256.txt"
 
 T0=$(date +%s)
@@ -82,10 +83,9 @@ download() {
   done
   return 1
 }
-if [ "${CORR2_CLOUD_PREFLIGHT:-0}" != 1 ]; then
+if [ -z "${CORR2_CLOUD_SCRATCH:-}" ]; then
   download > "$SCRATCH/download.log" 2>&1 &
   DL=$!
-  trap 'kill "$DL" 2>/dev/null || true' ERR
 fi
 
 if [ "$PLUS" = 1 ]; then
@@ -94,8 +94,13 @@ if [ "$PLUS" = 1 ]; then
 fi
 python -m pytest -q -s -p no:cacheprovider tests/test_corr_capture.py "$PRE" \
   tests/test_lingbot_repeat.py 2>&1 | tee "$RESULTS/preflight.txt"  # pipefail: a failure ends the job
-if [ "${CORR2_CLOUD_PREFLIGHT:-0}" = 1 ]; then exit 0; fi
-wait "$DL" || { cat "$SCRATCH/download.log"; echo "checkpoint download failed"; exit 1; }
+if [ -n "${CORR2_CLOUD_SCRATCH:-}" ]; then
+  if grep -Eq '[0-9]+ skipped' "$RESULTS/preflight.txt"; then echo "Incomplete simulator preflight"; exit 1; fi
+  if [ "${CORR2_CLOUD_PREFLIGHT:-0}" = 1 ]; then exit 0; fi
+  download > "$RESULTS/checkpoint_download.log" 2>&1
+else
+  wait "$DL" || { cat "$SCRATCH/download.log"; echo "checkpoint download failed"; exit 1; }
+fi
 echo "checkpoint ready in $(( $(date +%s) - T0 ))s ($(du -sh "$CK" | cut -f1))"
 
 echo "starting capture at $(( $(date +%s) - T0 ))s"

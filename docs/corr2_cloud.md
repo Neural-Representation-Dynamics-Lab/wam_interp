@@ -22,7 +22,7 @@ The default output root is `~/kv_results/corr2`. Set `CORR2_RESULTS_ROOT` to a m
 
 ## Check the environment
 
-Two image-dependent libraries affect simulator replay. The x86 MuJoCo 3.3.2 wheel exposes `mj_copyData` through its C library. The simulator uses that same function when the Python binding is absent. On Ubuntu 22.04, the Plus process loads the pinned ImageMagick C++ runtime before importing Torch, so the codecs can resolve their required symbols. The scripted replay and blur tests exercise both paths.
+Two image-dependent libraries affect simulator replay. The x86 MuJoCo 3.3.2 wheel exposes `mj_copyData` through its C library. The simulator uses that same function when the Python binding is absent. On Ubuntu 22.04, the Plus process loads the pinned C++ and JPEG libraries before Torch and other image libraries, so the codecs can resolve their required symbols. The scripted replay and blur tests exercise both paths.
 
 ```bash
 bash scripts/cluster/corr2-cloud.sh preflight id

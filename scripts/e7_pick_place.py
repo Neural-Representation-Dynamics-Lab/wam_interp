@@ -3,12 +3,13 @@
 PickPlace takes every decision from the current simulator state, so it can start from any state of an episode
 and be rebuilt at every call: with the object on the table it moves above it, descends, closes and lifts; with
 the object in the gripper it carries it over its goal region, lowers it and lets go. Narrow objects are grasped
-from above across their body, objects wider than the gripper (the mugs) by the rim, opposite the handle.
+from above across their body, objects wider than the gripper (the mugs) by the rim, beside the handle, where
+Fast-WAM takes them.
 
 Run alone it checks the script from evaluation starts, without a model: the reset and warm-up of the runner,
 then the script for the task's object (correct) and for an object the task does not use (wrong), rebuilt every
---replan-steps steps. A run passes if the object is in its region within --max-steps, still there 20 steps
-later, and no other object has moved more than 2 cm.
+--replan-steps steps. A run passes if the object is placed within --max-steps, still placed 20 steps later,
+and no other object has moved more than 2 cm.
 
     python scripts/e7_pick_place.py --seed 52 --task-ids 142 311 --output-dir results/e7_scripted_check
 """
@@ -33,7 +34,10 @@ OPEN, CLOSE = -1.0, 1.0
 MAX_WIDTH = 0.07  # widest body grasped across; the fingers open to 7.8 cm
 FINGERTIP = 0.012  # the fingers reach this far below the grip site
 HAND_BOTTOM, HAND_LENGTH, HAND_WIDTH = 0.026, 0.105, 0.035  # the hand above the grip site, and its half sizes
-PAD_DEPTH, RIM_DEPTH = 0.03, 0.018  # grip site below the object's top, for a body and for a rim grasp
+PAD_DEPTH = 0.03  # grip site below the object's top in a body grasp
+# A rim grasp goes where Fast-WAM grasps the white mug by its wall (101 of its 150 successful grasps, most others
+# take the handle): a median 36 degrees counterclockwise from the handle seen from above, 3.1 cm below the top.
+RIM_FROM_HANDLE, RIM_DEPTH = np.radians(36.0), 0.031
 CLEARANCE, RELEASE = 0.03, 0.01  # above the other objects while moving, above the region when letting go
 XY_TOLERANCE, Z_TOLERANCE, YAW_TOLERANCE = 0.008, 0.006, 0.1
 
@@ -174,9 +178,9 @@ class PickPlace:
         return capped(vector / ROTATION_SCALE, ROTATION_CAP)
 
     def pick(self, eef, frame):
-        point, axis = self.grasp(frame)
+        point, axis, slide = self.grasp(frame)
         closing = horizontal(frame[:, 0]) if axis is None else axis
-        entry = point + self.sidestep(point, closing, eef)
+        entry = point + self.sidestep(point, closing, eef) if slide else point
         travel = self.clear() + FINGERTIP
         low = eef[2] < travel - 0.01
         off = np.linalg.norm(point[:2] - eef[:2])
@@ -218,7 +222,8 @@ class PickPlace:
         return min(edges, key=lambda edge: abs(edge) - 0.01 * (edge * here > 0)) * across
 
     def grasp(self, frame):
-        """Where the grip site goes to grasp the object, and the direction the fingers close along (None: any)."""
+        """Where the grip site goes to grasp the object, the direction the fingers close along (None: any), and
+        whether the hand may come down beside it and slide in, which a rim grasp may not."""
         corners = self.corners(self.obj)
         position, matrix = self.pose(self.obj)
         local = (corners - position) @ matrix
@@ -232,26 +237,29 @@ class PickPlace:
         centre = position + matrix @ ((low + high) / 2)
         height = max(top - PAD_DEPTH, bottom + FINGERTIP + 0.003)
         if widths.max() <= MAX_WIDTH and abs(widths[0] - widths[1]) < 0.005:
-            return np.r_[centre[:2], height], None
+            return np.r_[centre[:2], height], None, True
         closing = horizontal(frame[:, 0])
         fits = [horizontal(matrix[:, axis]) for axis, width in zip(sides, widths) if width <= MAX_WIDTH]
-        return np.r_[centre[:2], height], max(fits, key=lambda axis: abs(axis @ closing))
+        return np.r_[centre[:2], height], max(fits, key=lambda axis: abs(axis @ closing)), True
 
     def rim(self, position, matrix, top, frame):
-        """A point on the wall of an upright cup. The wall is the geoms that reach the top, the handle those
-        outside it; the fingers close across the wall along their current direction, on the side away from the
-        handle."""
+        """A point on the wall of an upright cup, RIM_FROM_HANDLE from the handle, with the fingers closing across
+        the wall. The wall is the geoms that reach the top, the handle those outside it; without a handle the
+        fingers close across the wall along their current direction."""
         centres = np.array([(self.data.geom_xpos[geom] - position) @ matrix for geom in self.geoms[self.obj]])
         tops = np.array([self.box(geom)[:, 2].max() for geom in self.geoms[self.obj]])
         wall = tops > top - 0.004
         axis = centres[wall, :2].mean(0)
         radius = np.linalg.norm(centres[wall, :2] - axis, axis=1).mean()
         outside = np.linalg.norm(centres[:, :2] - axis, axis=1) > radius + 0.008
-        handle = matrix @ np.r_[centres[outside, :2].mean(0) - axis, 0.0] if outside.any() else np.zeros(3)
-        closing = horizontal(frame[:, 0])
-        side = -closing if closing @ handle > 0 else closing
+        if outside.any():
+            handle = horizontal(matrix @ np.r_[centres[outside, :2].mean(0) - axis, 0.0])
+            cos, sin = np.cos(RIM_FROM_HANDLE), np.sin(RIM_FROM_HANDLE)
+            side = np.array([cos * handle[0] - sin * handle[1], sin * handle[0] + cos * handle[1], 0.0])
+        else:
+            side = horizontal(frame[:, 0])
         point = position + matrix @ np.r_[axis, 0.0] + radius * side
-        return np.r_[point[:2], top - RIM_DEPTH], side
+        return np.r_[point[:2], top - RIM_DEPTH], side, False
 
     def region(self):
         """Where the object's body has to be, and the top of what it is put in or on."""

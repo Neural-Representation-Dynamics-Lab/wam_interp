@@ -1,0 +1,4132 @@
+{
+  "benchmark": "libero_plus",
+  "benchmark_revision": "4976dc30028e805ff8094b55501d532c48fec182",
+  "benchmark_root": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wt_pr4/third_party/LIBERO-plus",
+  "by_category": {
+    "Sensor Noise": {
+      "episodes": 1,
+      "success_rate": 0.0,
+      "successes": 0
+    }
+  },
+  "classification_sha256": "faa87cce3e3ba434da01df7c77523a391b5f2912e4774330b0aa1be5f6a999e6",
+  "completed": true,
+  "config": {
+    "action_horizon": 32,
+    "benchmark_root": null,
+    "camera_resolution": 256,
+    "categories": [],
+    "difficulty_levels": [],
+    "inference_options": {
+      "condition": "idm"
+    },
+    "max_steps": null,
+    "num_steps_wait": 30,
+    "num_trials": 1,
+    "output_dir": "/home/infidea/jiwon-file/research/NRDL/wam-proj/explore/e7_checks/source/ood/rollout+4",
+    "replan_steps": 10,
+    "run_metadata": {
+      "checkpoint": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224.pt",
+      "checkpoint_sha256": "26b4efffded221b9a303ca8f2cddb9999c8b7524e2751c855c74a986242ce8b4",
+      "condition": "idm",
+      "dataset_stats_sha256": "30f81ad7d5076e97323e3328bce003e01a04cb21327b5bacd21bb72846768638",
+      "experiment": "E7 Fast-WAM rescue",
+      "fastwam_task": "libero_optional_idm_2cam224_1e-4",
+      "frame_steps": [
+        0,
+        4,
+        8,
+        12,
+        16,
+        20,
+        24,
+        28,
+        32
+      ],
+      "future": "rollout",
+      "match": "nearest source state after warm-up by end-effector, gripper joint and object positions",
+      "offset_steps": 4,
+      "sources": {
+        "1682": {
+          "path": "/home/infidea/jiwon-file/research/NRDL/wam-proj/explore/e7_fastwam/seeds/ood/normal/rollouts/seed45_1682_0.npz",
+          "sha256": "3c8a8998fe1e9f6514c9c31394af562e78fdf8af2da092a5023c9bd7d610744a"
+        }
+      }
+    },
+    "seed": 45,
+    "task_ids": [
+      1682
+    ],
+    "task_suite_name": "libero_10"
+  },
+  "duration_seconds": 239.27694093203172,
+  "episodes": 1,
+  "model": {
+    "checkpoint": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224.pt",
+    "checkpoint_load": {
+      "allow_partial": false,
+      "missing_keys": 0,
+      "modules_loaded": [
+        "mot",
+        "proprio_encoder"
+      ],
+      "problems": [],
+      "unexpected_key_examples": [],
+      "unexpected_keys": 0
+    },
+    "evaluation": {
+      "negative_prompt": "",
+      "num_inference_steps": 10,
+      "rand_device": "cpu",
+      "sigma_shift": 1.0,
+      "text_cfg_scale": 1.0
+    },
+    "model_device": "cuda",
+    "model_dtype": "torch.bfloat16",
+    "model_name": "fastwam",
+    "resolved_model_config": {
+      "_target_": "wam_interp.models.fastwam.runtime.create_fastwam_optional_idm",
+      "action_dit_config": {
+        "action_dim": 7,
+        "attn_head_dim": 128,
+        "eps": 1e-06,
+        "ffn_dim": 4096,
+        "freq_dim": 256,
+        "hidden_dim": 1024,
+        "num_heads": 24,
+        "num_layers": 30,
+        "text_dim": 4096,
+        "use_gradient_checkpointing": false
+      },
+      "action_dit_pretrained_path": null,
+      "action_idm_prob": 0.5,
+      "action_scheduler": {
+        "infer_shift": 1.0,
+        "num_train_timesteps": 1000,
+        "train_shift": 1.0
+      },
+      "compile_training_denoise": false,
+      "load_text_encoder": true,
+      "loss": {
+        "lambda_action": 1.0,
+        "lambda_video": 1.0
+      },
+      "model_id": "Wan-AI/Wan2.2-TI2V-5B",
+      "mot_checkpoint_mixed_attn": false,
+      "proprio_dim": 8,
+      "redirect_common_files": true,
+      "skip_dit_load_from_pretrain": true,
+      "tokenizer_max_len": 128,
+      "tokenizer_model_id": "Wan-AI/Wan2.1-T2V-1.3B",
+      "video_cond_noise_prob": 0.0,
+      "video_dit_config": {
+        "action_conditioned": false,
+        "action_dim": 7,
+        "action_group_causal_mask_mode": "group_diagonal",
+        "attn_head_dim": 128,
+        "eps": 1e-06,
+        "ffn_dim": 14336,
+        "freq_dim": 256,
+        "fuse_vae_embedding_in_latents": true,
+        "has_image_input": false,
+        "hidden_dim": 3072,
+        "in_dim": 48,
+        "num_heads": 24,
+        "num_layers": 30,
+        "out_dim": 48,
+        "patch_size": [
+          1,
+          2,
+          2
+        ],
+        "require_clip_embedding": false,
+        "require_vae_embedding": false,
+        "seperated_timestep": true,
+        "text_dim": 4096,
+        "use_gradient_checkpointing": false,
+        "video_attention_mask_mode": "first_frame_causal"
+      },
+      "video_scheduler": {
+        "infer_shift": 5.0,
+        "num_train_timesteps": 1000,
+        "train_shift": 5.0
+      }
+    },
+    "source_dirty": false,
+    "source_revision": "4e747d96b37c51136ae7d2f6931d0431e11c3f18",
+    "source_state": {
+      "dirty": false,
+      "dirty_paths": 0,
+      "revision": "4e747d96b37c51136ae7d2f6931d0431e11c3f18",
+      "status_and_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "statistics_content_sha256": "2815e35cf7857aa794d27486e606b0041e25da25c1e5d0bf6348bba464016dd1"
+  },
+  "output_path": "/home/infidea/jiwon-file/research/NRDL/wam-proj/explore/e7_checks/source/ood/rollout+4/libero_plus_20261128T205411174834Z.json",
+  "package_versions": {
+    "diffusers": "0.36.0",
+    "mplib": null,
+    "mujoco": "3.3.2",
+    "numpy": "1.26.4",
+    "robosuite": "1.4.1",
+    "sapien": null,
+    "torch": "2.7.1+cu128",
+    "transformers": "4.57.6"
+  },
+  "partial_selection": true,
+  "selection": [
+    {
+      "category": "Sensor Noise",
+      "classification_id": 1683,
+      "difficulty_level": 2,
+      "instruction": "put the white mug on the left plate and put the yellow and white mug on the right plate view 0 0 100 0 0 initstate 0 noise 24",
+      "name": "LIVING_ROOM_SCENE5_put_the_white_mug_on_the_left_plate_and_put_the_yellow_and_white_mug_on_the_right_plate_view_0_0_100_0_0_initstate_0_noise_24",
+      "task_id": 1682
+    }
+  ],
+  "success_rate": 0.0,
+  "successes": 0,
+  "suite_variant_count": 2519,
+  "task_suite_name": "libero_10",
+  "trials": [
+    {
+      "category": "Sensor Noise",
+      "classification_id": 1683,
+      "difficulty_level": 2,
+      "inference_calls": 70,
+      "inference_metadata": [
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2768.9733379520476,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.06462723761796951,
+              "executed": 0.06147722527384758
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.0,
+            "future_abs_diff": 0.3643988370895386,
+            "source_frames": [
+              34,
+              38,
+              42,
+              46,
+              50,
+              54,
+              58,
+              62,
+              66
+            ],
+            "source_index": 30
+          },
+          "seed": 1682005091,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2052.2039150819182,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.1063559427857399,
+              "executed": 0.0717599019408226
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.003632628363329782,
+            "future_abs_diff": 0.4182802438735962,
+            "source_frames": [
+              47,
+              51,
+              55,
+              59,
+              63,
+              67,
+              71,
+              75,
+              79
+            ],
+            "source_index": 43
+          },
+          "seed": 1682005092,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2044.9037621729076,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.09157589823007584,
+              "executed": 0.03593401238322258
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.006615726142476477,
+            "future_abs_diff": 0.4367641508579254,
+            "source_frames": [
+              60,
+              64,
+              68,
+              72,
+              76,
+              80,
+              84,
+              88,
+              92
+            ],
+            "source_index": 56
+          },
+          "seed": 1682005093,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2115.7568017952144,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.0619528628885746,
+              "executed": 0.09464982897043228
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.0051830761964119995,
+            "future_abs_diff": 0.4080955982208252,
+            "source_frames": [
+              70,
+              74,
+              78,
+              82,
+              86,
+              90,
+              94,
+              98,
+              102
+            ],
+            "source_index": 66
+          },
+          "seed": 1682005094,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2172.0047551207244,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.07037585228681564,
+              "executed": 0.11642935872077942
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.0029011335003644345,
+            "future_abs_diff": 0.40512728691101074,
+            "source_frames": [
+              74,
+              78,
+              82,
+              86,
+              90,
+              94,
+              98,
+              102,
+              106
+            ],
+            "source_index": 70
+          },
+          "seed": 1682005095,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2174.835840705782,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.056647710502147675,
+              "executed": 0.03315647691488266
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.004779361971185923,
+            "future_abs_diff": 0.35313716530799866,
+            "source_frames": [
+              88,
+              92,
+              96,
+              100,
+              104,
+              108,
+              112,
+              116,
+              120
+            ],
+            "source_index": 84
+          },
+          "seed": 1682005096,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2220.299660228193,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.05398641154170036,
+              "executed": 0.05023193359375
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.011261830450429663,
+            "future_abs_diff": 0.363036185503006,
+            "source_frames": [
+              101,
+              105,
+              109,
+              113,
+              117,
+              121,
+              125,
+              129,
+              133
+            ],
+            "source_index": 97
+          },
+          "seed": 1682005097,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2286.469792947173,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.04617772623896599,
+              "executed": 0.07211042195558548
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.028334403885978666,
+            "future_abs_diff": 0.38649407029151917,
+            "source_frames": [
+              112,
+              116,
+              120,
+              124,
+              128,
+              132,
+              136,
+              140,
+              144
+            ],
+            "source_index": 108
+          },
+          "seed": 1682005098,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2270.015257410705,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.15133918821811676,
+              "executed": 0.0539637990295887
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.024605822359597462,
+            "future_abs_diff": 0.45989638566970825,
+            "source_frames": [
+              127,
+              131,
+              135,
+              139,
+              143,
+              147,
+              151,
+              155,
+              159
+            ],
+            "source_index": 123
+          },
+          "seed": 1682005099,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2111.4560635760427,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.19724594056606293,
+              "executed": 0.02946319617331028
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.020931066884465603,
+            "future_abs_diff": 0.44896864891052246,
+            "source_frames": [
+              132,
+              136,
+              140,
+              144,
+              148,
+              152,
+              156,
+              160,
+              164
+            ],
+            "source_index": 128
+          },
+          "seed": 1682005100,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2192.72341998294,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.23060907423496246,
+              "executed": 0.04915248230099678
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.016316397941976184,
+            "future_abs_diff": 0.4530859589576721,
+            "source_frames": [
+              132,
+              136,
+              140,
+              144,
+              148,
+              152,
+              156,
+              160,
+              164
+            ],
+            "source_index": 128
+          },
+          "seed": 1682005101,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2302.4003421887755,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.21012210845947266,
+              "executed": 0.03416137769818306
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.015978103083202903,
+            "future_abs_diff": 0.4484531581401825,
+            "source_frames": [
+              131,
+              135,
+              139,
+              143,
+              147,
+              151,
+              155,
+              159,
+              163
+            ],
+            "source_index": 127
+          },
+          "seed": 1682005102,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2236.7874258197844,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.22422027587890625,
+              "executed": 0.03875035047531128
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.016029517108045482,
+            "future_abs_diff": 0.45343920588493347,
+            "source_frames": [
+              131,
+              135,
+              139,
+              143,
+              147,
+              151,
+              155,
+              159,
+              163
+            ],
+            "source_index": 127
+          },
+          "seed": 1682005103,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2161.9156170636415,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.2141605168581009,
+              "executed": 0.04592982679605484
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.01571671470964153,
+            "future_abs_diff": 0.45591408014297485,
+            "source_frames": [
+              131,
+              135,
+              139,
+              143,
+              147,
+              151,
+              155,
+              159,
+              163
+            ],
+            "source_index": 127
+          },
+          "seed": 1682005104,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2224.6570182032883,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.22166535258293152,
+              "executed": 0.06506173312664032
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.01569923573045323,
+            "future_abs_diff": 0.4643188714981079,
+            "source_frames": [
+              131,
+              135,
+              139,
+              143,
+              147,
+              151,
+              155,
+              159,
+              163
+            ],
+            "source_index": 127
+          },
+          "seed": 1682005105,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2284.942790865898,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.19802965223789215,
+              "executed": 0.05522984266281128
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.015043053606232473,
+            "future_abs_diff": 0.4443240463733673,
+            "source_frames": [
+              131,
+              135,
+              139,
+              143,
+              147,
+              151,
+              155,
+              159,
+              163
+            ],
+            "source_index": 127
+          },
+          "seed": 1682005106,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2261.8738282471895,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.23143264651298523,
+              "executed": 0.05045296624302864
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.015165162505227198,
+            "future_abs_diff": 0.4491575062274933,
+            "source_frames": [
+              131,
+              135,
+              139,
+              143,
+              147,
+              151,
+              155,
+              159,
+              163
+            ],
+            "source_index": 127
+          },
+          "seed": 1682005107,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2117.5734838470817,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.23588597774505615,
+              "executed": 0.05867375060915947
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.01336065574010131,
+            "future_abs_diff": 0.4671437740325928,
+            "source_frames": [
+              131,
+              135,
+              139,
+              143,
+              147,
+              151,
+              155,
+              159,
+              163
+            ],
+            "source_index": 127
+          },
+          "seed": 1682005108,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2179.483545012772,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.2378341108560562,
+              "executed": 0.0700901597738266
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.013199341685934743,
+            "future_abs_diff": 0.46141624450683594,
+            "source_frames": [
+              131,
+              135,
+              139,
+              143,
+              147,
+              151,
+              155,
+              159,
+              163
+            ],
+            "source_index": 127
+          },
+          "seed": 1682005109,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2268.696627113968,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.10143525153398514,
+              "executed": 0.1590576171875
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.012657472926406083,
+            "future_abs_diff": 0.4624019265174866,
+            "source_frames": [
+              164,
+              168,
+              172,
+              176,
+              180,
+              184,
+              188,
+              192,
+              196
+            ],
+            "source_index": 160
+          },
+          "seed": 1682005110,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2258.1564662978053,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.2898407578468323,
+              "executed": 0.09377877414226532
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.012325137063238794,
+            "future_abs_diff": 0.4798450171947479,
+            "source_frames": [
+              131,
+              135,
+              139,
+              143,
+              147,
+              151,
+              155,
+              159,
+              163
+            ],
+            "source_index": 127
+          },
+          "seed": 1682005111,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2160.239962860942,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.3240734040737152,
+              "executed": 0.20096489787101746
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.01248709196996763,
+            "future_abs_diff": 0.49938082695007324,
+            "source_frames": [
+              131,
+              135,
+              139,
+              143,
+              147,
+              151,
+              155,
+              159,
+              163
+            ],
+            "source_index": 127
+          },
+          "seed": 1682005112,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2208.594082854688,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.3171885311603546,
+              "executed": 0.1672123521566391
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.012348171489093954,
+            "future_abs_diff": 0.4959142804145813,
+            "source_frames": [
+              131,
+              135,
+              139,
+              143,
+              147,
+              151,
+              155,
+              159,
+              163
+            ],
+            "source_index": 127
+          },
+          "seed": 1682005113,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2291.485239751637,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.30675163865089417,
+              "executed": 0.16994976997375488
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.012308879471495743,
+            "future_abs_diff": 0.47749438881874084,
+            "source_frames": [
+              131,
+              135,
+              139,
+              143,
+              147,
+              151,
+              155,
+              159,
+              163
+            ],
+            "source_index": 127
+          },
+          "seed": 1682005114,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2283.653673250228,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.3201972544193268,
+              "executed": 0.16676068305969238
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.01254477365481641,
+            "future_abs_diff": 0.48839521408081055,
+            "source_frames": [
+              131,
+              135,
+              139,
+              143,
+              147,
+              151,
+              155,
+              159,
+              163
+            ],
+            "source_index": 127
+          },
+          "seed": 1682005115,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2120.9741830825806,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.2936476171016693,
+              "executed": 0.14697831869125366
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.013509159854952615,
+            "future_abs_diff": 0.48351743817329407,
+            "source_frames": [
+              131,
+              135,
+              139,
+              143,
+              147,
+              151,
+              155,
+              159,
+              163
+            ],
+            "source_index": 127
+          },
+          "seed": 1682005116,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2162.1178230270743,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.3159949481487274,
+              "executed": 0.1309465616941452
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.01356015835946226,
+            "future_abs_diff": 0.4831995964050293,
+            "source_frames": [
+              131,
+              135,
+              139,
+              143,
+              147,
+              151,
+              155,
+              159,
+              163
+            ],
+            "source_index": 127
+          },
+          "seed": 1682005117,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2259.1900201514363,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.31941884756088257,
+              "executed": 0.19721722602844238
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.014148970052247922,
+            "future_abs_diff": 0.487631231546402,
+            "source_frames": [
+              131,
+              135,
+              139,
+              143,
+              147,
+              151,
+              155,
+              159,
+              163
+            ],
+            "source_index": 127
+          },
+          "seed": 1682005118,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2274.5225047692657,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.28229984641075134,
+              "executed": 0.1114894300699234
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.01409133292132929,
+            "future_abs_diff": 0.48094430565834045,
+            "source_frames": [
+              131,
+              135,
+              139,
+              143,
+              147,
+              151,
+              155,
+              159,
+              163
+            ],
+            "source_index": 127
+          },
+          "seed": 1682005119,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2157.877717167139,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.3227308690547943,
+              "executed": 0.17148873209953308
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.014381355338635025,
+            "future_abs_diff": 0.4878086447715759,
+            "source_frames": [
+              131,
+              135,
+              139,
+              143,
+              147,
+              151,
+              155,
+              159,
+              163
+            ],
+            "source_index": 127
+          },
+          "seed": 1682005120,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2156.2753547914326,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.31431844830513,
+              "executed": 0.1728254109621048
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.014338693745566613,
+            "future_abs_diff": 0.47132983803749084,
+            "source_frames": [
+              131,
+              135,
+              139,
+              143,
+              147,
+              151,
+              155,
+              159,
+              163
+            ],
+            "source_index": 127
+          },
+          "seed": 1682005121,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2203.6235611885786,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.3261472284793854,
+              "executed": 0.1728297621011734
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.014451226178718253,
+            "future_abs_diff": 0.4794224202632904,
+            "source_frames": [
+              131,
+              135,
+              139,
+              143,
+              147,
+              151,
+              155,
+              159,
+              163
+            ],
+            "source_index": 127
+          },
+          "seed": 1682005122,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2293.109141290188,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.3254006803035736,
+              "executed": 0.17218802869319916
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.014916487705052568,
+            "future_abs_diff": 0.4904378354549408,
+            "source_frames": [
+              131,
+              135,
+              139,
+              143,
+              147,
+              151,
+              155,
+              159,
+              163
+            ],
+            "source_index": 127
+          },
+          "seed": 1682005123,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2284.7187779843807,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.30601829290390015,
+              "executed": 0.16851240396499634
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.015233300217349468,
+            "future_abs_diff": 0.4846973419189453,
+            "source_frames": [
+              131,
+              135,
+              139,
+              143,
+              147,
+              151,
+              155,
+              159,
+              163
+            ],
+            "source_index": 127
+          },
+          "seed": 1682005124,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2124.0565250627697,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.30827927589416504,
+              "executed": 0.14876970648765564
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.015150990138919355,
+            "future_abs_diff": 0.4845254123210907,
+            "source_frames": [
+              131,
+              135,
+              139,
+              143,
+              147,
+              151,
+              155,
+              159,
+              163
+            ],
+            "source_index": 127
+          },
+          "seed": 1682005125,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2158.160744700581,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.31620708107948303,
+              "executed": 0.17494681477546692
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.015133220438369937,
+            "future_abs_diff": 0.4795145094394684,
+            "source_frames": [
+              131,
+              135,
+              139,
+              143,
+              147,
+              151,
+              155,
+              159,
+              163
+            ],
+            "source_index": 127
+          },
+          "seed": 1682005126,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2161.294850986451,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.3189084231853485,
+              "executed": 0.1962367445230484
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.015677392347292502,
+            "future_abs_diff": 0.4827640652656555,
+            "source_frames": [
+              131,
+              135,
+              139,
+              143,
+              147,
+              151,
+              155,
+              159,
+              163
+            ],
+            "source_index": 127
+          },
+          "seed": 1682005127,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2048.6520589329302,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.14182254672050476,
+              "executed": 0.27985361218452454
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.01547587994314338,
+            "future_abs_diff": 0.42380011081695557,
+            "source_frames": [
+              289,
+              293,
+              297,
+              301,
+              305,
+              309,
+              313,
+              317,
+              321
+            ],
+            "source_index": 285
+          },
+          "seed": 1682005128,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2044.7330409660935,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.037220750004053116,
+              "executed": 0.05339943990111351
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.013868151439738269,
+            "future_abs_diff": 0.33082810044288635,
+            "source_frames": [
+              302,
+              306,
+              310,
+              314,
+              318,
+              322,
+              326,
+              330,
+              334
+            ],
+            "source_index": 298
+          },
+          "seed": 1682005129,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2039.715729188174,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.041631560772657394,
+              "executed": 0.0532967709004879
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.01368809230544077,
+            "future_abs_diff": 0.3738611936569214,
+            "source_frames": [
+              314,
+              318,
+              322,
+              326,
+              330,
+              334,
+              338,
+              342,
+              346
+            ],
+            "source_index": 310
+          },
+          "seed": 1682005130,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2184.926788788289,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.07076045125722885,
+              "executed": 0.0451921746134758
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.017108424755124675,
+            "future_abs_diff": 0.4170739948749542,
+            "source_frames": [
+              326,
+              330,
+              334,
+              338,
+              342,
+              346,
+              350,
+              354,
+              358
+            ],
+            "source_index": 322
+          },
+          "seed": 1682005131,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2137.970150914043,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.1386183351278305,
+              "executed": 0.05803222581744194
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.015481003964696266,
+            "future_abs_diff": 0.4578140079975128,
+            "source_frames": [
+              337,
+              341,
+              345,
+              349,
+              353,
+              357,
+              361,
+              365,
+              369
+            ],
+            "source_index": 333
+          },
+          "seed": 1682005132,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2108.781802933663,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.12634141743183136,
+              "executed": 0.0593959279358387
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.023835505773736436,
+            "future_abs_diff": 0.4535348117351532,
+            "source_frames": [
+              348,
+              352,
+              356,
+              360,
+              364,
+              368,
+              372,
+              376,
+              380
+            ],
+            "source_index": 344
+          },
+          "seed": 1682005133,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2150.7678600028157,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.11369303613901138,
+              "executed": 0.1940915733575821
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.016096842725734355,
+            "future_abs_diff": 0.43821680545806885,
+            "source_frames": [
+              364,
+              368,
+              372,
+              376,
+              380,
+              384,
+              388,
+              392,
+              396
+            ],
+            "source_index": 360
+          },
+          "seed": 1682005134,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2209.295953158289,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.05643000081181526,
+              "executed": 0.06428396701812744
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.018595041738119194,
+            "future_abs_diff": 0.36418241262435913,
+            "source_frames": [
+              376,
+              380,
+              384,
+              388,
+              392,
+              396,
+              400,
+              404,
+              408
+            ],
+            "source_index": 372
+          },
+          "seed": 1682005135,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2249.5206594467163,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.06897462904453278,
+              "executed": 0.06393606960773468
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.024020236928403924,
+            "future_abs_diff": 0.40634819865226746,
+            "source_frames": [
+              387,
+              391,
+              395,
+              399,
+              403,
+              407,
+              409,
+              409,
+              409
+            ],
+            "source_index": 383
+          },
+          "seed": 1682005136,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2282.674763351679,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.15597125887870789,
+              "executed": 0.06868460774421692
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.027373362509104368,
+            "future_abs_diff": 0.41746893525123596,
+            "source_frames": [
+              398,
+              402,
+              406,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409
+            ],
+            "source_index": 394
+          },
+          "seed": 1682005137,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2257.78064224869,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.1297064572572708,
+              "executed": 0.20882830023765564
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.03741744009129818,
+            "future_abs_diff": 0.41762664914131165,
+            "source_frames": [
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409
+            ],
+            "source_index": 409
+          },
+          "seed": 1682005138,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2172.1471901983023,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.025991370901465416,
+              "executed": 0.04431501030921936
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.03210535022949407,
+            "future_abs_diff": 0.4005866050720215,
+            "source_frames": [
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409
+            ],
+            "source_index": 409
+          },
+          "seed": 1682005139,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2168.9149481244385,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.1688581258058548,
+              "executed": 0.1664297878742218
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.05488413185799459,
+            "future_abs_diff": 0.4303513169288635,
+            "source_frames": [
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409
+            ],
+            "source_index": 407
+          },
+          "seed": 1682005140,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2158.7070049718022,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.060723986476659775,
+              "executed": 0.14217136800289154
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.05188625869249007,
+            "future_abs_diff": 0.39130526781082153,
+            "source_frames": [
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409
+            ],
+            "source_index": 407
+          },
+          "seed": 1682005141,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2165.0779503397644,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.037057943642139435,
+              "executed": 0.07739083468914032
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.054011791358240205,
+            "future_abs_diff": 0.3833838105201721,
+            "source_frames": [
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409
+            ],
+            "source_index": 408
+          },
+          "seed": 1682005142,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2162.5037640333176,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.05233672633767128,
+              "executed": 0.1088528260588646
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.05494987171020038,
+            "future_abs_diff": 0.39819544553756714,
+            "source_frames": [
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409
+            ],
+            "source_index": 407
+          },
+          "seed": 1682005143,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2159.1978818178177,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.0868690013885498,
+              "executed": 0.2067633420228958
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.05481688622384609,
+            "future_abs_diff": 0.3962405025959015,
+            "source_frames": [
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409
+            ],
+            "source_index": 407
+          },
+          "seed": 1682005144,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2163.685956969857,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.0860879048705101,
+              "executed": 0.1409737765789032
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.04460764751668974,
+            "future_abs_diff": 0.41700872778892517,
+            "source_frames": [
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409
+            ],
+            "source_index": 408
+          },
+          "seed": 1682005145,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2166.5075016207993,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.03795269504189491,
+              "executed": 0.07537057250738144
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.0539441675562271,
+            "future_abs_diff": 0.379667729139328,
+            "source_frames": [
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409
+            ],
+            "source_index": 408
+          },
+          "seed": 1682005146,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2169.385255780071,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.05206119269132614,
+              "executed": 0.1057383120059967
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.055310419757445065,
+            "future_abs_diff": 0.39837104082107544,
+            "source_frames": [
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409
+            ],
+            "source_index": 407
+          },
+          "seed": 1682005147,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2174.226119183004,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.06279195845127106,
+              "executed": 0.10470232367515564
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.05522469344349769,
+            "future_abs_diff": 0.41452547907829285,
+            "source_frames": [
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409
+            ],
+            "source_index": 407
+          },
+          "seed": 1682005148,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2168.863568920642,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.06670461595058441,
+              "executed": 0.13262328505516052
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.05518152471647096,
+            "future_abs_diff": 0.4130372703075409,
+            "source_frames": [
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409
+            ],
+            "source_index": 407
+          },
+          "seed": 1682005149,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2174.494427163154,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.038156986236572266,
+              "executed": 0.07061636447906494
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.05478245414526151,
+            "future_abs_diff": 0.3775646686553955,
+            "source_frames": [
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409
+            ],
+            "source_index": 408
+          },
+          "seed": 1682005150,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2170.3418800607324,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.04483117535710335,
+              "executed": 0.07531879842281342
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.05597705257517604,
+            "future_abs_diff": 0.418949156999588,
+            "source_frames": [
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409
+            ],
+            "source_index": 407
+          },
+          "seed": 1682005151,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2174.68353593722,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.05182620510458946,
+              "executed": 0.1098153218626976
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.056297407706963586,
+            "future_abs_diff": 0.3851347267627716,
+            "source_frames": [
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409
+            ],
+            "source_index": 407
+          },
+          "seed": 1682005152,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2172.848666086793,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.07201279699802399,
+              "executed": 0.16834455728530884
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.05612557649368041,
+            "future_abs_diff": 0.3904001712799072,
+            "source_frames": [
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409
+            ],
+            "source_index": 407
+          },
+          "seed": 1682005153,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2172.9331561364233,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.05451706424355507,
+              "executed": 0.11063145101070404
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.052791932083151825,
+            "future_abs_diff": 0.3923206627368927,
+            "source_frames": [
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409
+            ],
+            "source_index": 408
+          },
+          "seed": 1682005154,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2176.3061569072306,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.05112498253583908,
+              "executed": 0.10784737765789032
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.05579773836468067,
+            "future_abs_diff": 0.3754401206970215,
+            "source_frames": [
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409
+            ],
+            "source_index": 407
+          },
+          "seed": 1682005155,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2179.1946408338845,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.05554553493857384,
+              "executed": 0.1305115818977356
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.05592698433892511,
+            "future_abs_diff": 0.38272184133529663,
+            "source_frames": [
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409
+            ],
+            "source_index": 407
+          },
+          "seed": 1682005156,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2176.0040977969766,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.05051306262612343,
+              "executed": 0.10483703762292862
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.055208408801450747,
+            "future_abs_diff": 0.38461533188819885,
+            "source_frames": [
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409
+            ],
+            "source_index": 408
+          },
+          "seed": 1682005157,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2175.0111440196633,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.061110906302928925,
+              "executed": 0.1382184773683548
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.055940909403898044,
+            "future_abs_diff": 0.3890458047389984,
+            "source_frames": [
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409
+            ],
+            "source_index": 408
+          },
+          "seed": 1682005158,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2174.172969069332,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.04688892886042595,
+              "executed": 0.09750627726316452
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.05546673828692447,
+            "future_abs_diff": 0.374275267124176,
+            "source_frames": [
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409
+            ],
+            "source_index": 408
+          },
+          "seed": 1682005159,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        },
+        {
+          "action_horizon": 32,
+          "backend": "fastwam",
+          "compiled": false,
+          "condition": "idm",
+          "inference_latency_ms": 2176.6925752162933,
+          "model_class": "FastWAMOptionalIDM",
+          "model_output_keys": [
+            "action",
+            "video_latents"
+          ],
+          "num_inference_steps": 10,
+          "num_video_frames": 9,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json",
+            "fastwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "fastwam_state_key": "default",
+            "task_id": 1682,
+            "trial_index": 0
+          },
+          "rand_device": "cpu",
+          "rescue": {
+            "action_abs_diff": {
+              "chunk": 0.047218628227710724,
+              "executed": 0.1022251695394516
+            },
+            "anchor_error": 0.0,
+            "distance_m": 0.05619451630421581,
+            "future_abs_diff": 0.3751264810562134,
+            "source_frames": [
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409,
+              409
+            ],
+            "source_index": 408
+          },
+          "seed": 1682005160,
+          "sigma_shift": 1.0,
+          "text_cfg_scale": 1.0
+        }
+      ],
+      "initial_state_index": 0,
+      "instruction": "put the white mug on the left plate and put the yellow and white mug on the right plate view 0 0 100 0 0 initstate 0 noise 24",
+      "name": "LIVING_ROOM_SCENE5_put_the_white_mug_on_the_left_plate_and_put_the_yellow_and_white_mug_on_the_right_plate_view_0_0_100_0_0_initstate_0_noise_24",
+      "policy_steps": 700,
+      "seed": 1682005091,
+      "success": false,
+      "task_id": 1682,
+      "termination_reason": "max_steps",
+      "total_reward": 0.0,
+      "trial_index": 0,
+      "warmup_steps": 30
+    }
+  ]
+}

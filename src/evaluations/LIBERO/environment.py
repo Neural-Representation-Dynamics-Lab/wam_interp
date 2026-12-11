@@ -12,6 +12,7 @@ from wam_interp.types import EnvironmentObservation
 
 
 LIBERO_DUMMY_ACTION = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0)
+SETTLE_STEPS = 10   # no-op steps after shift_object moves an object, before its resting position is recorded
 
 
 @dataclass(frozen=True)
@@ -43,16 +44,34 @@ def bddl_source_name(bddl_file: str) -> str:
     return bddl_file
 
 
-def create_libero_environment(task: Any, resolution: int, seed: int | None):
-    benchmark, get_libero_path, offscreen_render_env = get_benchmark_module()
-    del benchmark
+def _bddl_path(task: Any, get_libero_path) -> Path:
     folder = Path(get_libero_path("bddl_files")) / task.problem_folder
-    bddl_path = folder / task.bddl_file
     if not (folder / bddl_source_name(task.bddl_file)).is_file():
         raise FileNotFoundError(
             f"LIBERO BDDL task file does not exist: {folder / bddl_source_name(task.bddl_file)}. "
             "Check the upstream LIBERO path configuration."
         )
+    return folder / task.bddl_file
+
+
+def goal_check(env: Any, task: Any):
+    """Callable that is True once every goal predicate of ``task``'s BDDL holds in ``env``.
+
+    For suites whose tasks share one scene (LIBERO-Goal), this scores another task's goal in the running episode.
+    """
+    from libero.libero.envs.bddl_utils import robosuite_parse_problem
+
+    _, get_libero_path, _ = get_benchmark_module()
+    path = _bddl_path(task, get_libero_path)
+    goal = robosuite_parse_problem(str(path.with_name(bddl_source_name(path.name))))["goal_state"]
+    inner = env.env
+    return lambda: all(inner._eval_predicate(state) for state in goal)
+
+
+def create_libero_environment(task: Any, resolution: int, seed: int | None):
+    benchmark, get_libero_path, offscreen_render_env = get_benchmark_module()
+    del benchmark
+    bddl_path = _bddl_path(task, get_libero_path)
 
     env = offscreen_render_env(
         bddl_file_name=str(bddl_path),
@@ -144,6 +163,39 @@ def step_libero(
     )
 
 
+def free_object_joint(env: Any):
+    """(name, joint) of the task's first object of interest that has a free joint; regions and fixtures are skipped."""
+    import numpy as np
+
+    inner = env.env
+    for name in (n for n in inner.obj_of_interest if n in inner.objects_dict):
+        joints = inner.objects_dict[name].joints
+        if joints and np.size(inner.sim.data.get_joint_qpos(joints[-1])) == 7:
+            return name, joints[-1]
+    raise ValueError(f"no object of interest with a free joint among {list(inner.obj_of_interest)}")
+
+
+def shift_object(env: Any, offset, *, instruction: str, metadata: Mapping[str, Any]):
+    """Move the task's first object of interest that has a free joint by ``offset`` (world xyz, m), run
+    ``SETTLE_STEPS`` no-op steps, and return (observation, record). The record keeps the object's name and its
+    position before the move and after settling, so a move blocked by another object shows up in the data."""
+    import numpy as np
+
+    sim = env.env.sim
+    name, joint = free_object_joint(env)
+    q = np.array(sim.data.get_joint_qpos(joint), np.float64)
+    before = q[:3].copy()
+    q[:3] += np.asarray(offset, np.float64)
+    sim.data.set_joint_qpos(joint, q)
+    sim.data.set_joint_qvel(joint, np.zeros(6))
+    sim.forward()
+    for _ in range(SETTLE_STEPS):
+        observation = step_libero(env, LIBERO_DUMMY_ACTION, instruction=instruction, metadata=metadata).observation
+    after = np.array(sim.data.get_joint_qpos(joint)[:3], np.float64)
+    return observation, {"object": name, "offset": [float(v) for v in offset], "before": before.tolist(),
+                         "after": after.tolist()}
+
+
 def initial_states_for_task(task_suite: Any, task_id: int):
     """Load LIBERO's fixed simulator states for this task."""
     import torch
@@ -161,10 +213,13 @@ def snapshot_state(env: Any):
     ``restore_state``; reset + set_init_state does not (it drops the solver warm start)."""
     import copy
 
+    import mujoco
     import numpy as np
 
     inner = env.env
-    saved = copy.copy(inner.sim.data._data)  # full MjData copy; mujoco 3.3.2 has no in-place mj_copyData
+    model, data = inner.sim.model._model, inner.sim.data._data
+    saved = mujoco.MjData(model)
+    mujoco.mj_copyData(saved, model, data)
     objs = [inner, *inner.robots, *[r.controller for r in inner.robots], *[r.gripper for r in inner.robots],
             *inner._observables.values()]
     keep = (np.ndarray, np.generic, int, float, bool)
@@ -174,9 +229,19 @@ def snapshot_state(env: Any):
 def restore_state(env: Any, snapshot) -> None:
     import copy
 
+    import mujoco
+
     inner = env.env
     saved, attrs = snapshot
-    inner.sim.data._data = copy.copy(saved)  # robosuite 1.4 reads MuJoCo data only through sim.data._data
+    mujoco.mj_copyData(inner.sim.data._data, inner.sim.model._model, saved)
     for obj, values in attrs:
         for key, value in values.items():
             setattr(obj, key, copy.deepcopy(value))
+
+
+def render_observation(env: Any, *, instruction: str, metadata: Mapping[str, Any]) -> EnvironmentObservation:
+    """Observation of the current simulator state without stepping (after restore_state or a render-only edit).
+    No mj_forward: robosuite renders right after sim.step, with body poses one substep behind qpos; forwarding
+    would move them and the render would no longer match the stepped observation."""
+    return observation_from_libero(env.env._get_observations(force_update=True), instruction=instruction,
+                                   metadata=metadata)

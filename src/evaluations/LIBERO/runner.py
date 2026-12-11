@@ -12,8 +12,10 @@ from .config import LiberoEvalConfig
 from .environment import (
     create_libero_environment,
     get_benchmark_module,
+    goal_check,
     initial_states_for_task,
     reset_to_initial_state,
+    shift_object,
     step_libero,
 )
 from .results import EpisodeResult, LiberoEvaluationResult, TaskResult
@@ -34,9 +36,21 @@ def _get_suite(name: str) -> Any:
         ) from exc
 
 
-def _run_episode(**kwargs):
-    """Keep frontend callbacks local for simulator injection and existing callers."""
-    return run_libero_episode(reset_fn=reset_to_initial_state, step_fn=step_libero, **kwargs)
+def _run_episode(*, object_shift, **kwargs):
+    """Keep frontend callbacks local for simulator injection and existing callers. ``object_shift``: move the task's
+    object of interest after each reset (``shift_object``) and keep its record on the episode; None = no move."""
+    if object_shift is None:
+        return run_libero_episode(reset_fn=reset_to_initial_state, step_fn=step_libero, **kwargs)
+    moved = {}
+
+    def reset(env, initial_state, *, instruction, metadata):
+        reset_to_initial_state(env, initial_state, instruction=instruction, metadata=metadata)
+        observation, moved["record"] = shift_object(env, object_shift, instruction=instruction, metadata=metadata)
+        return observation
+
+    episode = run_libero_episode(reset_fn=reset, step_fn=step_libero, **kwargs)
+    episode.object_shift = moved["record"]
+    return episode
 
 
 def evaluate_libero(
@@ -115,6 +129,7 @@ def evaluate_libero(
                 raise ValueError(f"LIBERO returned no initial states for task {task_id}")
             env_seed = _episode_seed(config.seed, int(task_id), 0)
             env = create_libero_environment(task, config.camera_resolution, env_seed)
+            rival_checks = {r: goal_check(env, suite.get_task(r)) for r in config.rival_tasks if r != int(task_id)}
             episodes: list[EpisodeResult] = []
             task_results.append(TaskResult(
                 task_id=int(task_id),
@@ -123,7 +138,7 @@ def evaluate_libero(
                 episodes=episodes,
             ))
             try:
-                for trial_index in range(config.num_trials):
+                for trial_index in range(config.first_trial, config.first_trial + config.num_trials):
                     state_index = trial_index % len(initial_states)
                     seed = _episode_seed(config.seed, int(task_id), trial_index)
                     episode = _run_episode(
@@ -137,6 +152,8 @@ def evaluate_libero(
                         config=config,
                         seed=seed,
                         max_steps=max_steps,
+                        rival_checks=rival_checks,
+                        object_shift=config.object_shift,
                     )
                     episodes.append(episode)
                     flush()

@@ -2,8 +2,10 @@
 
 The episodes match the Faster-WAM pilot in e7_future_ablation.py: the ten original libero_10 tasks with
 five initial states each for ID, the sampled LIBERO-Plus variants for OOD, both in the LIBERO-Plus
-install, with the same protocol and default seed. Every call takes the IDM path, which generates the future video
-the content arms replace, so the failures here are the starting set for the OOD rescue.
+install, with the same protocol and default seed. By default every call takes the IDM path, which generates the future
+video the content arms replace, so the failures here are the starting set for the OOD rescue. With --condition
+first_frame every call takes the model's other trained path instead, where the action expert sees only the current
+frame and no future is generated; those episodes go to <arm>/first_frame.
 
 Each episode is also saved as rollouts/seed<seed>_<task_id>_<trial>.npz in the output folder: the executed
 actions (warm-up included) and the flattened simulator state after the reset and after every step, so a
@@ -80,6 +82,7 @@ def main():
     parser.add_argument("--sample-seed", type=int, default=0)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--task-ids", type=int, nargs="+", help="OOD: only these sampled variants")
+    parser.add_argument("--condition", choices=("idm", "first_frame"), default="idm")
     args = parser.parse_args()
     cells = task_ids = None
     if args.arm == "ood":
@@ -92,14 +95,15 @@ def main():
         parser.error("--task-ids only applies to --arm ood")
 
     adapter = load_adapter(args.checkpoint, args.dataset_stats)
-    metadata = {"experiment": "E7 Fast-WAM normal", "arm": args.arm, "condition": "idm", "fastwam_task": TASK,
+    metadata = {"experiment": "E7 Fast-WAM normal", "arm": args.arm, "condition": args.condition, "fastwam_task": TASK,
                 "checkpoint": str(args.checkpoint), "checkpoint_sha256": file_hash(args.checkpoint),
                 "dataset_stats_sha256": file_hash(args.dataset_stats),
                 "id_states": args.id_states if args.arm == "id" else None, "ood_cells": cells,
                 "sample_seed": args.sample_seed if cells else None}
-    output_dir = args.output_dir / args.arm / "normal"
+    name = "normal" if args.condition == "idm" else args.condition
+    output_dir = args.output_dir / args.arm / name
     shared = {"seed": args.seed, "output_dir": output_dir,
-              "inference_options": {"condition": "idm"}, "run_metadata": metadata, **e7.PROTOCOL}
+              "inference_options": {"condition": args.condition}, "run_metadata": metadata, **e7.PROTOCOL}
     # The runners take no reset or step hook, so the recorder replaces the functions they look up.
     recorder = RolloutRecorder(output_dir / "rollouts", args.seed)
     for module in (e7, plus_runner):
@@ -111,7 +115,7 @@ def main():
                                                                     num_trials=1, **shared))
     recorder.save()
     successes = sum(trial["success"] for trial in report["trials"])
-    print(f"RESULT {args.arm} normal {successes}/{len(report['trials'])} {report['output_path']}", flush=True)
+    print(f"RESULT {args.arm} {name} {successes}/{len(report['trials'])} {report['output_path']}", flush=True)
 
 
 if __name__ == "__main__":

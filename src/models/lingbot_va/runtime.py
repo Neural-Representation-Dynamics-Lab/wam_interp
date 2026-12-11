@@ -15,6 +15,7 @@ from .model_code.utils import data_seq_to_patch, get_mesh_id
 
 class LingBotVARuntime:
     cache_name = "pos"
+    future_hook = None  # see infer_chunk
 
     def __init__(self, config: Any, checkpoint_dir: str | Path, *, device: str = "cuda",
                  dtype: torch.dtype = torch.bfloat16):
@@ -216,6 +217,8 @@ class LingBotVARuntime:
         Upstream draws the video then the action noise from one generator. A separate
         action_generator skips a video-shaped draw first, so seeding it like generator
         reproduces the coupled noise.
+        future_hook, when set, is given the video latents before the pass that writes the cache and
+        returns the latents to write.
         """
         cfg = self.config
         frame_st_id = self.frame_st_id
@@ -246,6 +249,8 @@ class LingBotVARuntime:
         # 1. Video chunk. The last step writes its K/V into the cache, flagged as predicted.
         for i, t in enumerate(timesteps):
             last_step = i == len(timesteps) - 1
+            if last_step and self.future_hook is not None:
+                latents = self.future_hook(latents)
             latent_cond = init_latent[:, :, 0:1].to(self.dtype) if frame_st_id == 0 else None
             input_dict = self._prepare_latent_input(latents, None, t, t, latent_cond, None,
                                                     frame_st_id=frame_st_id)

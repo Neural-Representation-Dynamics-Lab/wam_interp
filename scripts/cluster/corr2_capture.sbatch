@@ -71,8 +71,8 @@ fi
 . scripts/cluster/libero_env.sh
 libero_env lingbot_va "$PLUS"
 if [ "$PLUS" = 1 ] && [ -n "${CORR2_CLOUD_MAGICK:-}" ]; then
-  # Torch loads libstdc++ first; Jammy's system copy lacks symbols needed by the pinned Magick codecs.
-  export LD_PRELOAD="$MAGICK_HOME/lib/libstdc++.so.6${LD_PRELOAD:+:$LD_PRELOAD}"
+  # Torch and image imports can load Jammy's C++ and JPEG libraries before the pinned Magick codecs.
+  export LD_PRELOAD="$MAGICK_HOME/lib/libstdc++.so.6:$MAGICK_HOME/lib/libjpeg.so.8${LD_PRELOAD:+:$LD_PRELOAD}"
 fi
 "$UV" pip freeze > "$RESULTS/pip_freeze.txt"
 echo "env ready in $(( $(date +%s) - T0 ))s"

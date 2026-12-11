@@ -1,0 +1,4959 @@
+{
+  "benchmark": "libero_plus",
+  "benchmark_revision": "4976dc30028e805ff8094b55501d532c48fec182",
+  "benchmark_root": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wt_pr4/third_party/LIBERO-plus",
+  "by_category": {
+    "Camera Viewpoints": {
+      "episodes": 1,
+      "success_rate": 1.0,
+      "successes": 1
+    }
+  },
+  "classification_sha256": "faa87cce3e3ba434da01df7c77523a391b5f2912e4774330b0aa1be5f6a999e6",
+  "completed": true,
+  "config": {
+    "action_horizon": 32,
+    "benchmark_root": null,
+    "camera_resolution": 256,
+    "categories": [],
+    "difficulty_levels": [],
+    "inference_options": {
+      "condition": "idm"
+    },
+    "max_steps": null,
+    "num_steps_wait": 30,
+    "num_trials": 1,
+    "output_dir": "/home/infidea/jiwon-file/research/NRDL/wam-proj/explore/e7_longwam/runs/ood/render",
+    "replan_steps": 10,
+    "run_metadata": {
+      "arm": "ood",
+      "bundle": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm",
+      "checkpoint_sha256": "2596885d07af089e83ebaf2e1cfc6cee9dc4001e5cfd90b279e60d02a32aaf17",
+      "condition": "idm",
+      "dataset_stats_sha256": "bd8ab0bd5cf832546277ba661c0c1efde9e9642977fdc1fec599469bf090d168",
+      "draw_seed_offsets": {},
+      "execute": "render",
+      "experiment": "E7 Long-WAM intervention validity",
+      "frame_steps": [
+        0,
+        4,
+        8,
+        12,
+        16,
+        20,
+        24,
+        28,
+        32
+      ],
+      "id_states": null,
+      "replacements": [
+        "render"
+      ],
+      "sigma": 0.9
+    },
+    "seed": 46,
+    "task_ids": [
+      1093
+    ],
+    "task_suite_name": "libero_10"
+  },
+  "duration_seconds": 79.42543482407928,
+  "episodes": 1,
+  "model": {
+    "asset_environment": {
+      "DIFFSYNTH_DOWNLOAD_SOURCE": "modelscope",
+      "DIFFSYNTH_MODEL_BASE_PATH": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/wan_assets"
+    },
+    "asset_paths": {
+      "action_dit_backbone": "SKIPPED_PRETRAIN",
+      "text_encoder": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/wan_assets/Wan-AI/Wan2.2-TI2V-5B/models_t5_umt5-xxl-enc-bf16.pth",
+      "tokenizer": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/wan_assets/Wan-AI/Wan2.1-T2V-1.3B/google/umt5-xxl/",
+      "vae": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/wan_assets/Wan-AI/Wan2.2-TI2V-5B/Wan2.2_VAE.pth",
+      "video_dit": "SKIPPED_PRETRAIN"
+    },
+    "backend": "longwam",
+    "checkpoint": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/model.pt",
+    "checkpoint_load": {
+      "allow_partial": false,
+      "missing_keys": 0,
+      "modules_loaded": [
+        "mot",
+        "proprio_encoder"
+      ],
+      "problems": [],
+      "unexpected_key_examples": [],
+      "unexpected_keys": 0
+    },
+    "checkpoint_size_bytes": 12041735609,
+    "checkpoint_step": 21700,
+    "checkpoint_strict": true,
+    "checkpoint_torch_dtype": "torch.bfloat16",
+    "data_config": {
+      "action_chunk": 32,
+      "action_video_freq_ratio": 4,
+      "concat_multi_camera": "horizontal",
+      "context_len": 128,
+      "num_frames": 81,
+      "past_obs_size": 48,
+      "pretrained_norm_stats": "./dataset_stats.json",
+      "processor": {
+        "_target_": "longwam.datasets.lerobot.processors.longwam_processor.LongWAMProcessor",
+        "action_output_dim": 7,
+        "action_state_merger": {
+          "_target_": "longwam.datasets.lerobot.transforms.action_state_merger.ConcatLeftAlign"
+        },
+        "action_state_transforms": null,
+        "delta_action_dim_mask": {
+          "default": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            false
+          ]
+        },
+        "norm_default_mode": "min/max",
+        "norm_exception_mode": null,
+        "num_obs_steps": 81,
+        "num_output_cameras": 2,
+        "proprio_output_dim": 8,
+        "shape_meta": {
+          "action": [
+            {
+              "key": "default",
+              "raw_shape": 7,
+              "shape": 7
+            }
+          ],
+          "images": [
+            {
+              "key": "image",
+              "raw_shape": [
+                3,
+                512,
+                512
+              ],
+              "shape": [
+                3,
+                224,
+                224
+              ]
+            },
+            {
+              "key": "wrist_image",
+              "raw_shape": [
+                3,
+                512,
+                512
+              ],
+              "shape": [
+                3,
+                224,
+                224
+              ]
+            }
+          ],
+          "state": [
+            {
+              "key": "default",
+              "raw_shape": 8,
+              "shape": 8
+            }
+          ]
+        },
+        "use_stepwise_action_norm": false,
+        "val_transforms": [
+          {
+            "_target_": "longwam.datasets.lerobot.transforms.image.ToTensor"
+          },
+          {
+            "_target_": "torchvision.transforms.Resize",
+            "size": [
+              224,
+              224
+            ]
+          }
+        ]
+      },
+      "shape_meta": {
+        "action": [
+          {
+            "key": "default",
+            "raw_shape": 7,
+            "shape": 7
+          }
+        ],
+        "images": [
+          {
+            "key": "image",
+            "raw_shape": [
+              3,
+              512,
+              512
+            ],
+            "shape": [
+              3,
+              224,
+              224
+            ]
+          },
+          {
+            "key": "wrist_image",
+            "raw_shape": [
+              3,
+              512,
+              512
+            ],
+            "shape": [
+              3,
+              224,
+              224
+            ]
+          }
+        ],
+        "state": [
+          {
+            "key": "default",
+            "raw_shape": 8,
+            "shape": 8
+          }
+        ]
+      },
+      "video_size": [
+        224,
+        448
+      ]
+    },
+    "evaluation": {
+      "mixed_precision": "bf16",
+      "num_inference_steps": 10
+    },
+    "inference_mode": "idm",
+    "model_device": "cuda",
+    "model_dtype": "torch.bfloat16",
+    "model_name": "longwam",
+    "released_bundle": "libero_idm",
+    "resolved_model_config": {
+      "_target_": "wam_interp.models.longwam.runtime.create_longwam",
+      "action_dit_config": {
+        "action_dim": 7,
+        "attn_head_dim": 128,
+        "eps": 1e-06,
+        "ffn_dim": 4096,
+        "freq_dim": 256,
+        "hidden_dim": 1024,
+        "num_heads": 24,
+        "num_layers": 30,
+        "text_dim": 4096,
+        "use_gradient_checkpointing": true
+      },
+      "action_dit_pretrained_path": null,
+      "action_scheduler": {
+        "infer_shift": 5.0,
+        "num_train_timesteps": 1000,
+        "train_shift": 5.0
+      },
+      "load_text_encoder": true,
+      "longlive_video_weights": null,
+      "longwam_imagine_infer_steps": 4,
+      "longwam_imagine_sigma": 0.9,
+      "longwam_local_attn_size": -1,
+      "longwam_num_frame_per_block": 1,
+      "longwam_num_imagine_frames": 2,
+      "longwam_past_obs_size": 48,
+      "longwam_sink_size": 0,
+      "model_id": "Wan-AI/Wan2.2-TI2V-5B",
+      "mot_checkpoint_mixed_attn": true,
+      "proprio_dim": 8,
+      "redirect_common_files": false,
+      "skip_action_dit_load_from_pretrain": true,
+      "skip_dit_load_from_pretrain": true,
+      "skip_video_dit_load_from_pretrain": true,
+      "tokenizer_max_len": 128,
+      "tokenizer_model_id": "Wan-AI/Wan2.1-T2V-1.3B",
+      "video_dit_config": {
+        "action_conditioned": false,
+        "action_dim": 7,
+        "action_group_causal_mask_mode": "group_diagonal",
+        "attn_head_dim": 128,
+        "eps": 1e-06,
+        "ffn_dim": 14336,
+        "freq_dim": 256,
+        "fuse_vae_embedding_in_latents": true,
+        "has_image_input": false,
+        "hidden_dim": 3072,
+        "in_dim": 48,
+        "num_heads": 24,
+        "num_layers": 30,
+        "out_dim": 48,
+        "patch_size": [
+          1,
+          2,
+          2
+        ],
+        "require_clip_embedding": false,
+        "require_vae_embedding": false,
+        "seperated_timestep": true,
+        "text_dim": 4096,
+        "use_gradient_checkpointing": true,
+        "video_attention_mask_mode": "per_frame_causal"
+      },
+      "video_scheduler": {
+        "infer_shift": 5.0,
+        "num_train_timesteps": 1000,
+        "train_shift": 5.0
+      }
+    },
+    "run_config": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/config.yaml",
+    "run_config_sha256": "16be18488282faad024cc47a91508a59faf9bdc992bda1c4721ffb8dcaf34d2d",
+    "source_dirty": false,
+    "source_revision": "affcb74679d099962ba6e47c0c403a56501f6e4a",
+    "source_state": {
+      "dirty": false,
+      "dirty_paths": 0,
+      "revision": "affcb74679d099962ba6e47c0c403a56501f6e4a",
+      "status_and_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "statistics_content_sha256": "714f5146f0144e444821993bea841c6da5c4ca72451a7253db08999519d2ec07",
+    "text_encoder_loaded": true,
+    "upstream_repository": "https://github.com/NVlabs/LongLive",
+    "upstream_revision": "242635807b4ebb89fa2609a84df7eacde6aed92f",
+    "upstream_subdirectory": "Long-WAM"
+  },
+  "output_path": "/home/infidea/jiwon-file/research/NRDL/wam-proj/explore/e7_longwam/runs/ood/render/libero_plus_20261206T182124321301Z.json",
+  "package_versions": {
+    "diffusers": "0.36.0",
+    "mplib": null,
+    "mujoco": "3.3.2",
+    "numpy": "1.26.4",
+    "robosuite": "1.4.1",
+    "sapien": null,
+    "torch": "2.7.1+cu128",
+    "transformers": "4.57.6"
+  },
+  "partial_selection": true,
+  "selection": [
+    {
+      "category": "Camera Viewpoints",
+      "classification_id": 1094,
+      "difficulty_level": 4,
+      "instruction": "put the yellow and white mug in the microwave and close it view 352 15 100 0 0 initstate 0",
+      "name": "KITCHEN_SCENE6_put_the_yellow_and_white_mug_in_the_microwave_and_close_it_view_352_15_100_0_0_initstate_0",
+      "task_id": 1093
+    }
+  ],
+  "success_rate": 1.0,
+  "successes": 1,
+  "suite_variant_count": 2519,
+  "task_suite_name": "libero_10",
+  "trials": [
+    {
+      "category": "Camera Viewpoints",
+      "classification_id": 1094,
+      "difficulty_level": 4,
+      "inference_calls": 33,
+      "inference_metadata": [
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 1,
+            "current_step": 0,
+            "observed_frames": 1,
+            "padded_frames": 48,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 2740.809053182602,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 1093,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: put the yellow and white mug in the microwave and close it view 352 15 100 0 0 initstate 0",
+          "rand_device": "cpu",
+          "seed": 1093003325,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "validity": {
+            "native": {
+              "frame_steps": [
+                3.282206632653061,
+                4.018511506164966,
+                7.414192044005102,
+                8.486135469812925,
+                7.437549824617347,
+                7.703912228954081,
+                6.825471008715986,
+                6.0629982461734695
+              ],
+              "rebuilt_error": 0.015625
+            },
+            "render": {
+              "action_abs_diff": {
+                "chunk": 0.014462606981396675,
+                "executed": 0.007577078882604837
+              },
+              "frame_steps": [
+                1.7773836096938775,
+                2.6928744153911564,
+                7.275450414540816,
+                11.462638180272108,
+                11.970822704081632,
+                11.05908203125,
+                9.957127577593537,
+                9.21424253295068
+              ],
+              "frames_vs_native": [
+                2.218783216411565,
+                4.503112377763605,
+                7.513054049744898,
+                8.837784332482993,
+                9.3518448394983,
+                10.234052800807824,
+                11.011283615008503,
+                11.544496704931973
+              ],
+              "future_abs_diff": 0.02598501369357109,
+              "reconstruction": [
+                1.1187220982142858,
+                1.305813536352041,
+                1.5122169961734695,
+                1.3231757546768708,
+                1.9987112032312926,
+                1.8485065901360545,
+                1.8737909226190477,
+                1.4783960459183674
+              ],
+              "video_abs_diff": 0.255695641040802
+            },
+            "render_vs_live_previous_call": null
+          },
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 11,
+            "current_step": 10,
+            "observed_frames": 11,
+            "padded_frames": 38,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              2,
+              6,
+              10
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 2027.4537946097553,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 1093,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: put the yellow and white mug in the microwave and close it view 352 15 100 0 0 initstate 0",
+          "rand_device": "cpu",
+          "seed": 1093003326,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "validity": {
+            "native": {
+              "frame_steps": [
+                9.879613759566327,
+                11.236593856292517,
+                10.44862749787415,
+                9.594141953656463,
+                8.443860942814625,
+                7.874478502338436,
+                7.276795679209184,
+                7.781236713435374
+              ],
+              "rebuilt_error": 0.015625
+            },
+            "render": {
+              "action_abs_diff": {
+                "chunk": 0.008540562354028225,
+                "executed": 0.005869837943464518
+              },
+              "frame_steps": [
+                10.015113467261905,
+                12.576417676445578,
+                12.30614237882653,
+                10.65395806760204,
+                9.656442655187075,
+                8.889890917304422,
+                8.456416746386054,
+                8.716368383290817
+              ],
+              "frames_vs_native": [
+                4.618712133290816,
+                6.793164726828231,
+                8.33980721194728,
+                9.724718989158163,
+                10.80116656037415,
+                10.653400031887756,
+                11.16810161564626,
+                12.111397879464286
+              ],
+              "future_abs_diff": 0.027153609320521355,
+              "reconstruction": [
+                1.9482953337585034,
+                1.8458625637755102,
+                1.9326703337585034,
+                1.5273072119472788,
+                1.85699006164966,
+                1.740227731717687,
+                1.7709495907738095,
+                1.3717016103316326
+              ],
+              "video_abs_diff": 0.2674425542354584
+            },
+            "render_vs_live_previous_call": null
+          },
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 21,
+            "current_step": 20,
+            "observed_frames": 21,
+            "padded_frames": 28,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              4,
+              8,
+              12,
+              16,
+              20
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 2029.5158862136304,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 1093,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: put the yellow and white mug in the microwave and close it view 352 15 100 0 0 initstate 0",
+          "rand_device": "cpu",
+          "seed": 1093003327,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "validity": {
+            "native": {
+              "frame_steps": [
+                11.90669177827381,
+                10.112763073979592,
+                8.558520673894558,
+                7.489350818452381,
+                7.128710273171769,
+                8.128188775510203,
+                8.748800887542517,
+                9.666015625
+              ],
+              "rebuilt_error": 0.015625
+            },
+            "render": {
+              "action_abs_diff": {
+                "chunk": 0.0035493033938109875,
+                "executed": 0.0029663085006177425
+              },
+              "frame_steps": [
+                11.45198899872449,
+                10.08531635310374,
+                9.480259486607142,
+                8.512021019345237,
+                7.471769371811225,
+                7.820418792517007,
+                8.737085459183673,
+                10.120675223214286
+              ],
+              "frames_vs_native": [
+                5.01833878082483,
+                7.7664686968537415,
+                8.976771763392858,
+                9.669211043792517,
+                10.78365486819728,
+                11.430152529761905,
+                12.326846168154763,
+                13.12705609587585
+              ],
+              "future_abs_diff": 0.027579858899116516,
+              "reconstruction": [
+                2.070943611819728,
+                1.8116496598639455,
+                1.8125199298469388,
+                1.4380480707908163,
+                1.8325427827380953,
+                1.7065130739795917,
+                1.6800927402210883,
+                1.3904921343537415
+              ],
+              "video_abs_diff": 0.27149954438209534
+            },
+            "render_vs_live_previous_call": null
+          },
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 31,
+            "current_step": 30,
+            "observed_frames": 31,
+            "padded_frames": 18,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              2,
+              6,
+              10,
+              14,
+              18,
+              22,
+              26,
+              30
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 2035.3640583343804,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 1093,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: put the yellow and white mug in the microwave and close it view 352 15 100 0 0 initstate 0",
+          "rand_device": "cpu",
+          "seed": 1093003328,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "validity": {
+            "native": {
+              "frame_steps": [
+                9.421728847789115,
+                8.611201902636054,
+                8.117566167091837,
+                8.6051864105017,
+                9.49915630314626,
+                11.109062765731293,
+                12.072268946641156,
+                9.703380766369047
+              ],
+              "rebuilt_error": 0.015625
+            },
+            "render": {
+              "action_abs_diff": {
+                "chunk": 0.0074402946047484875,
+                "executed": 0.00662318617105484
+              },
+              "frame_steps": [
+                8.235441246811224,
+                7.453098426870748,
+                7.914185400722789,
+                8.682441140518707,
+                9.438519743835034,
+                9.910322332057824,
+                10.625670971513605,
+                10.309620137117347
+              ],
+              "frames_vs_native": [
+                4.807580649447279,
+                7.562935134991497,
+                9.220796130952381,
+                10.272793101615646,
+                12.016717819940476,
+                13.703360836522108,
+                14.600187340561224,
+                14.005753082482993
+              ],
+              "future_abs_diff": 0.02840367704629898,
+              "reconstruction": [
+                1.8355455463435375,
+                1.7373877285289117,
+                1.7747063669217686,
+                1.3860843165391157,
+                1.859634088010204,
+                1.7689333545918366,
+                1.7132626488095237,
+                1.4189884938350341
+              ],
+              "video_abs_diff": 0.2796802520751953
+            },
+            "render_vs_live_previous_call": null
+          },
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 41,
+            "current_step": 40,
+            "observed_frames": 41,
+            "padded_frames": 8,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              0,
+              0,
+              0,
+              4,
+              8,
+              12,
+              16,
+              20,
+              24,
+              28,
+              32,
+              36,
+              40
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 2031.0656786896288,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 1093,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: put the yellow and white mug in the microwave and close it view 352 15 100 0 0 initstate 0",
+          "rand_device": "cpu",
+          "seed": 1093003329,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "validity": {
+            "native": {
+              "frame_steps": [
+                9.764219945790817,
+                10.440060985331632,
+                10.517119738520408,
+                10.791171742134354,
+                8.743084343112244,
+                7.571614583333333,
+                7.706885097789115,
+                6.071790630314626
+              ],
+              "rebuilt_error": 0.015625
+            },
+            "render": {
+              "action_abs_diff": {
+                "chunk": 0.0057427543215453625,
+                "executed": 0.00463169626891613
+              },
+              "frame_steps": [
+                8.249053332270408,
+                9.011908083545919,
+                9.16665338010204,
+                8.715292171556122,
+                8.667839205994898,
+                8.525085034013605,
+                7.5548203656462585,
+                7.416972257653061
+              ],
+              "frames_vs_native": [
+                4.035833864795919,
+                6.791660023384353,
+                8.906303146258503,
+                10.451610331632653,
+                10.37287747130102,
+                10.537351854804422,
+                11.140708041028912,
+                12.179807079081632
+              ],
+              "future_abs_diff": 0.028225377202033997,
+              "reconstruction": [
+                1.8251587744472788,
+                1.6502677242772108,
+                1.5982109640731292,
+                1.3508715986394557,
+                1.6270129145408163,
+                1.5130075467687074,
+                1.5368668951955782,
+                1.3246372767857142
+              ],
+              "video_abs_diff": 0.277785062789917
+            },
+            "render_vs_live_previous_call": null
+          },
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 49,
+            "current_step": 50,
+            "observed_frames": 51,
+            "padded_frames": 0,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              2,
+              6,
+              10,
+              14,
+              18,
+              22,
+              26,
+              30,
+              34,
+              38,
+              42,
+              46,
+              50
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 2039.3661870621145,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 1093,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: put the yellow and white mug in the microwave and close it view 352 15 100 0 0 initstate 0",
+          "rand_device": "cpu",
+          "seed": 1093003330,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "validity": {
+            "native": {
+              "frame_steps": [
+                10.866788903061224,
+                11.412395036139456,
+                10.540955835459183,
+                9.516923761692176,
+                6.925562021683674,
+                5.428508317389456,
+                5.182740088222789,
+                5.477821401998299
+              ],
+              "rebuilt_error": 0.015625
+            },
+            "render": {
+              "action_abs_diff": {
+                "chunk": 0.0047373091802001,
+                "executed": 0.00420445017516613
+              },
+              "frame_steps": [
+                9.066436144770408,
+                9.476001142644558,
+                9.81384194302721,
+                9.27207562712585,
+                6.366662680697279,
+                4.887974330357143,
+                5.9993788531037415,
+                7.23567044005102
+              ],
+              "frames_vs_native": [
+                4.789132254464286,
+                8.271125637755102,
+                10.640817655187075,
+                11.995744977678571,
+                13.263236740008503,
+                14.32612537202381,
+                15.094573767006803,
+                15.419732541454081
+              ],
+              "future_abs_diff": 0.030904576182365417,
+              "reconstruction": [
+                1.715152662627551,
+                1.6331247342687074,
+                1.5966564360119047,
+                1.3511439732142858,
+                1.5091610863095237,
+                1.4167995323129252,
+                1.3873133237670068,
+                1.2437818877551021
+              ],
+              "video_abs_diff": 0.3043331801891327
+            },
+            "render_vs_live_previous_call": null
+          },
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 49,
+            "current_step": 60,
+            "observed_frames": 61,
+            "padded_frames": 0,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              12,
+              16,
+              20,
+              24,
+              28,
+              32,
+              36,
+              40,
+              44,
+              48,
+              52,
+              56,
+              60
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 2041.2465278059244,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 1093,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: put the yellow and white mug in the microwave and close it view 352 15 100 0 0 initstate 0",
+          "rand_device": "cpu",
+          "seed": 1093003331,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "validity": {
+            "native": {
+              "frame_steps": [
+                9.91345131802721,
+                8.58166586947279,
+                7.817708333333333,
+                6.331968138818027,
+                5.164849728954081,
+                4.328028672406463,
+                4.179650961947279,
+                5.493928039965986
+              ],
+              "rebuilt_error": 0.015625
+            },
+            "render": {
+              "action_abs_diff": {
+                "chunk": 0.00617926474660635,
+                "executed": 0.00589076429605484
+              },
+              "frame_steps": [
+                8.236783189838436,
+                6.706635974702381,
+                6.170885150935374,
+                5.828599994685374,
+                5.363135097789115,
+                4.941316565688775,
+                5.092637250212585,
+                5.7551153273809526
+              ],
+              "frames_vs_native": [
+                4.853339578018708,
+                7.707071109693878,
+                9.866290656887756,
+                10.921177455357142,
+                11.46723865327381,
+                11.493180670705783,
+                11.343115566539115,
+                11.629195232780612
+              ],
+              "future_abs_diff": 0.030610492452979088,
+              "reconstruction": [
+                1.5727638711734695,
+                1.4368987829506803,
+                1.3917875744047619,
+                1.2793367346938775,
+                1.3826032366071428,
+                1.3223785607993197,
+                1.3040464232568028,
+                1.227934337797619
+              ],
+              "video_abs_diff": 0.30125942826271057
+            },
+            "render_vs_live_previous_call": null
+          },
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 49,
+            "current_step": 70,
+            "observed_frames": 71,
+            "padded_frames": 0,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              22,
+              26,
+              30,
+              34,
+              38,
+              42,
+              46,
+              50,
+              54,
+              58,
+              62,
+              66,
+              70
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 2049.1454266011715,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 1093,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: put the yellow and white mug in the microwave and close it view 352 15 100 0 0 initstate 0",
+          "rand_device": "cpu",
+          "seed": 1093003332,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "validity": {
+            "native": {
+              "frame_steps": [
+                7.835180165816326,
+                6.514897560586735,
+                5.889671688988095,
+                4.900805830144558,
+                4.2213442017431975,
+                4.439243861607143,
+                4.645849941539115,
+                5.454287574404762
+              ],
+              "rebuilt_error": 0.015625
+            },
+            "render": {
+              "action_abs_diff": {
+                "chunk": 0.00595855712890625,
+                "executed": 0.0026227678172290325
+              },
+              "frame_steps": [
+                5.851107435161564,
+                5.238430723852041,
+                4.682397959183674,
+                4.664789939413265,
+                4.545805431547619,
+                6.077470636692177,
+                4.417251275510204,
+                6.09905466092687
+              ],
+              "frames_vs_native": [
+                4.529426419005102,
+                7.099340322066326,
+                9.089983258928571,
+                10.212139934098639,
+                10.409754331420068,
+                10.409993489583334,
+                10.071953390731293,
+                9.965159305909864
+              ],
+              "future_abs_diff": 0.031109031289815903,
+              "reconstruction": [
+                1.3985936171343538,
+                1.3187779017857142,
+                1.2210020727040816,
+                1.1798004357993197,
+                1.3823076105442176,
+                1.3919901945153061,
+                1.4189419908588434,
+                1.218354724702381
+              ],
+              "video_abs_diff": 0.3063180446624756
+            },
+            "render_vs_live_previous_call": null
+          },
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 49,
+            "current_step": 80,
+            "observed_frames": 81,
+            "padded_frames": 0,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              32,
+              36,
+              40,
+              44,
+              48,
+              52,
+              56,
+              60,
+              64,
+              68,
+              72,
+              76,
+              80
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 2045.1187179423869,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 1093,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: put the yellow and white mug in the microwave and close it view 352 15 100 0 0 initstate 0",
+          "rand_device": "cpu",
+          "seed": 1093003333,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "validity": {
+            "native": {
+              "frame_steps": [
+                6.732455091411564,
+                5.878331606079932,
+                6.227186968537415,
+                5.400473666028912,
+                5.515226403061225,
+                3.9008058301445576,
+                5.484574298469388,
+                6.462063536352041
+              ],
+              "rebuilt_error": 0.015625
+            },
+            "render": {
+              "action_abs_diff": {
+                "chunk": 0.0037912640254944563,
+                "executed": 0.001967075979337096
+              },
+              "frame_steps": [
+                4.053435241284014,
+                4.124010150935374,
+                5.4817010788690474,
+                7.412182451105442,
+                6.666354432397959,
+                5.043187978316326,
+                6.644876700680272,
+                11.238889110331632
+              ],
+              "frames_vs_native": [
+                4.4611932663690474,
+                6.85578762755102,
+                8.519561144770408,
+                9.698301977040817,
+                9.812214338860544,
+                11.46626209077381,
+                12.281937579719388,
+                12.768870243409864
+              ],
+              "future_abs_diff": 0.030955594033002853,
+              "reconstruction": [
+                1.313333731930272,
+                1.314682318239796,
+                1.3700009300595237,
+                1.2315416400935375,
+                1.549236686862245,
+                1.3965209130527212,
+                1.560782711522109,
+                1.3866157791241496
+              ],
+              "video_abs_diff": 0.30481070280075073
+            },
+            "render_vs_live_previous_call": null
+          },
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 49,
+            "current_step": 90,
+            "observed_frames": 91,
+            "padded_frames": 0,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              42,
+              46,
+              50,
+              54,
+              58,
+              62,
+              66,
+              70,
+              74,
+              78,
+              82,
+              86,
+              90
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 2278.282053768635,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 1093,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: put the yellow and white mug in the microwave and close it view 352 15 100 0 0 initstate 0",
+          "rand_device": "cpu",
+          "seed": 1093003334,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "validity": {
+            "native": {
+              "frame_steps": [
+                5.459718457695578,
+                5.307304953231292,
+                7.475376674107143,
+                4.523746412627551,
+                5.040510735544218,
+                6.622963833971088,
+                7.4898789593962585,
+                7.771142245960885
+              ],
+              "rebuilt_error": 0.015625
+            },
+            "render": {
+              "action_abs_diff": {
+                "chunk": 0.0059947967529296875,
+                "executed": 0.005543736275285482
+              },
+              "frame_steps": [
+                3.742818611819728,
+                6.830908535289115,
+                3.728522268282313,
+                3.144013073979592,
+                5.747654921343537,
+                9.775576636904763,
+                13.372110172193878,
+                14.985099117772108
+              ],
+              "frames_vs_native": [
+                4.242689067814626,
+                8.811015226403061,
+                9.232793898809524,
+                10.48843072385204,
+                11.780728502338436,
+                12.88145062712585,
+                13.660697677508503,
+                16.18257068452381
+              ],
+              "future_abs_diff": 0.03487413749098778,
+              "reconstruction": [
+                1.3303970025510203,
+                1.3255440848214286,
+                1.2498903858418366,
+                1.123355787627551,
+                1.5790484162414966,
+                1.7106584821428572,
+                1.9383769132653061,
+                1.5320405505952381
+              ],
+              "video_abs_diff": 0.34341543912887573
+            },
+            "render_vs_live_previous_call": null
+          },
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 49,
+            "current_step": 100,
+            "observed_frames": 101,
+            "padded_frames": 0,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              52,
+              56,
+              60,
+              64,
+              68,
+              72,
+              76,
+              80,
+              84,
+              88,
+              92,
+              96,
+              100
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 2033.511616755277,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 1093,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: put the yellow and white mug in the microwave and close it view 352 15 100 0 0 initstate 0",
+          "rand_device": "cpu",
+          "seed": 1093003335,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "validity": {
+            "native": {
+              "frame_steps": [
+                5.46402662627551,
+                4.624976748511905,
+                6.721500318877551,
+                8.449680458120747,
+                9.83833240327381,
+                10.019557823129253,
+                9.282209954294217,
+                9.340474861819727
+              ],
+              "rebuilt_error": 0.015625
+            },
+            "render": {
+              "action_abs_diff": {
+                "chunk": 0.0041449409909546375,
+                "executed": 0.0033900670241564512
+              },
+              "frame_steps": [
+                3.6142677774234695,
+                4.905336548681973,
+                9.495744977678571,
+                13.316818133503402,
+                15.82384340454932,
+                15.71724861819728,
+                16.082924771471088,
+                16.984527795493197
+              ],
+              "frames_vs_native": [
+                5.655064174107143,
+                8.08067934204932,
+                10.435480442176871,
+                13.463824006164966,
+                16.597573208971088,
+                20.302458678784014,
+                22.86445378932823,
+                24.28282777954932
+              ],
+              "future_abs_diff": 0.037803780287504196,
+              "reconstruction": [
+                1.3869246917517006,
+                1.4161783854166667,
+                1.7556202168367347,
+                1.417487112032313,
+                2.171150882227891,
+                2.012874681122449,
+                2.145889801232993,
+                1.7184942336309523
+              ],
+              "video_abs_diff": 0.3722136616706848
+            },
+            "render_vs_live_previous_call": null
+          },
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 49,
+            "current_step": 110,
+            "observed_frames": 111,
+            "padded_frames": 0,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              62,
+              66,
+              70,
+              74,
+              78,
+              82,
+              86,
+              90,
+              94,
+              98,
+              102,
+              106,
+              110
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 2047.6068048737943,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 1093,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: put the yellow and white mug in the microwave and close it view 352 15 100 0 0 initstate 0",
+          "rand_device": "cpu",
+          "seed": 1093003336,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "validity": {
+            "native": {
+              "frame_steps": [
+                7.885204081632653,
+                4.73122940582483,
+                7.87505646789966,
+                8.571255846088436,
+                4.838807397959184,
+                4.46767046662415,
+                6.105830808886054,
+                5.467567495748299
+              ],
+              "rebuilt_error": 0.015625
+            },
+            "render": {
+              "action_abs_diff": {
+                "chunk": 0.01671382412314415,
+                "executed": 0.0056012836284935474
+              },
+              "frame_steps": [
+                8.64349821960034,
+                6.80556109162415,
+                7.518737377763605,
+                9.40679474914966,
+                7.407681627338436,
+                4.1484275350765305,
+                8.702165045705783,
+                9.837575069090136
+              ],
+              "frames_vs_native": [
+                5.627428119685374,
+                8.420144424957483,
+                9.888847921981293,
+                10.329503481079932,
+                11.639083758503402,
+                11.69390412414966,
+                10.935872395833334,
+                10.31446308992347
+              ],
+              "future_abs_diff": 0.030853521078824997,
+              "reconstruction": [
+                1.6084250106292517,
+                1.5798290019132653,
+                1.5596699617346939,
+                1.3739769345238095,
+                1.6052760948129252,
+                1.5012655452806123,
+                1.4977745004251701,
+                1.2830901892006803
+              ],
+              "video_abs_diff": 0.3037966191768646
+            },
+            "render_vs_live_previous_call": null
+          },
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 49,
+            "current_step": 120,
+            "observed_frames": 121,
+            "padded_frames": 0,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              72,
+              76,
+              80,
+              84,
+              88,
+              92,
+              96,
+              100,
+              104,
+              108,
+              112,
+              116,
+              120
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 2058.7027580477297,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 1093,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: put the yellow and white mug in the microwave and close it view 352 15 100 0 0 initstate 0",
+          "rand_device": "cpu",
+          "seed": 1093003337,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "validity": {
+            "native": {
+              "frame_steps": [
+                10.801375823767007,
+                9.806956180909864,
+                7.923157153486395,
+                5.195016873937075,
+                5.674688430059524,
+                7.224635948129252,
+                5.898729804421769,
+                6.382686277636054
+              ],
+              "rebuilt_error": 0.015625
+            },
+            "render": {
+              "action_abs_diff": {
+                "chunk": 0.004150680266320705,
+                "executed": 0.003068378893658519
+              },
+              "frame_steps": [
+                8.457197332057824,
+                9.166487298044217,
+                7.698487988945578,
+                5.68788531037415,
+                4.303309018920068,
+                10.07589950042517,
+                7.053780691964286,
+                7.113673203656463
+              ],
+              "frames_vs_native": [
+                6.092006138392857,
+                8.173210299744898,
+                9.753055909863946,
+                9.909814120960885,
+                10.55072478210034,
+                10.231833944515307,
+                10.23208306760204,
+                10.19774394132653
+              ],
+              "future_abs_diff": 0.029766879975795746,
+              "reconstruction": [
+                1.5921821853741496,
+                1.5182823129251701,
+                1.371890943877551,
+                1.259443425807823,
+                1.5518474968112246,
+                1.4197225765306123,
+                1.4718092315051021,
+                1.2590614370748299
+              ],
+              "video_abs_diff": 0.2931963801383972
+            },
+            "render_vs_live_previous_call": null
+          },
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 49,
+            "current_step": 130,
+            "observed_frames": 131,
+            "padded_frames": 0,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              82,
+              86,
+              90,
+              94,
+              98,
+              102,
+              106,
+              110,
+              114,
+              118,
+              122,
+              126,
+              130
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 2052.8273480013013,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 1093,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: put the yellow and white mug in the microwave and close it view 352 15 100 0 0 initstate 0",
+          "rand_device": "cpu",
+          "seed": 1093003338,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "validity": {
+            "native": {
+              "frame_steps": [
+                7.999146338222789,
+                5.7981040072278915,
+                6.192462531887755,
+                7.858009805484694,
+                6.637701955782313,
+                4.754862882653061,
+                5.926578443877551,
+                6.765611713435374
+              ],
+              "rebuilt_error": 0.015625
+            },
+            "render": {
+              "action_abs_diff": {
+                "chunk": 0.007580348290503025,
+                "executed": 0.006839425303041935
+              },
+              "frame_steps": [
+                6.429670891794218,
+                3.3714059842687076,
+                6.638811383928571,
+                8.158395780187075,
+                3.4216192336309526,
+                4.8922625690901365,
+                6.84553372130102,
+                8.666749707695578
+              ],
+              "frames_vs_native": [
+                4.178451849489796,
+                6.762130633503402,
+                10.852864583333334,
+                11.78076171875,
+                10.73517219387755,
+                10.51363533694728,
+                10.25304262329932,
+                10.637758423681973
+              ],
+              "future_abs_diff": 0.031697843223810196,
+              "reconstruction": [
+                1.3808128720238095,
+                1.3384121226615646,
+                1.2984162414965987,
+                1.1863241390306123,
+                1.2675116921768708,
+                1.3179674213435375,
+                1.4483617665816326,
+                1.275619818239796
+              ],
+              "video_abs_diff": 0.3122934401035309
+            },
+            "render_vs_live_previous_call": null
+          },
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 49,
+            "current_step": 140,
+            "observed_frames": 141,
+            "padded_frames": 0,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              92,
+              96,
+              100,
+              104,
+              108,
+              112,
+              116,
+              120,
+              124,
+              128,
+              132,
+              136,
+              140
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 2417.788428720087,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 1093,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: put the yellow and white mug in the microwave and close it view 352 15 100 0 0 initstate 0",
+          "rand_device": "cpu",
+          "seed": 1093003339,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "validity": {
+            "native": {
+              "frame_steps": [
+                6.883214418579932,
+                8.152838674532314,
+                5.309204931972789,
+                6.596387383078231,
+                7.696634513180272,
+                8.32220915710034,
+                9.105970317814625,
+                9.420612776360544
+              ],
+              "rebuilt_error": 0.015625
+            },
+            "render": {
+              "action_abs_diff": {
+                "chunk": 0.0042435782961547375,
+                "executed": 0.004037039820104837
+              },
+              "frame_steps": [
+                8.403954745960885,
+                5.289667038690476,
+                4.163776838860544,
+                6.49478834502551,
+                9.073361766581632,
+                10.736680218962585,
+                11.092195471938776,
+                9.53907246492347
+              ],
+              "frames_vs_native": [
+                6.009692548894558,
+                5.839926791028912,
+                7.236424452593537,
+                7.782538796768708,
+                8.935493728741497,
+                11.282269743835034,
+                13.297120801445578,
+                14.449029416454081
+              ],
+              "future_abs_diff": 0.030846601352095604,
+              "reconstruction": [
+                1.451753162202381,
+                1.289946056547619,
+                1.3238467261904763,
+                1.2008928571428572,
+                1.726871412627551,
+                1.7265857514880953,
+                1.6771696960034013,
+                1.4356930272108843
+              ],
+              "video_abs_diff": 0.30372926592826843
+            },
+            "render_vs_live_previous_call": null
+          },
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 49,
+            "current_step": 150,
+            "observed_frames": 151,
+            "padded_frames": 0,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              102,
+              106,
+              110,
+              114,
+              118,
+              122,
+              126,
+              130,
+              134,
+              138,
+              142,
+              146,
+              150
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 2046.2292120791972,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 1093,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: put the yellow and white mug in the microwave and close it view 352 15 100 0 0 initstate 0",
+          "rand_device": "cpu",
+          "seed": 1093003340,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "validity": {
+            "native": {
+              "frame_steps": [
+                6.979103555484694,
+                7.517651201105442,
+                8.490775802508503,
+                9.277576264880953,
+                9.802976854804422,
+                9.455835459183673,
+                9.871033960459183,
+                10.091866629464286
+              ],
+              "rebuilt_error": 0.015625
+            },
+            "render": {
+              "action_abs_diff": {
+                "chunk": 0.0036005291622132063,
+                "executed": 0.0033203125931322575
+              },
+              "frame_steps": [
+                5.312955064838436,
+                7.575872927295919,
+                9.553671077806122,
+                11.138572225765307,
+                11.023374388818027,
+                9.679910049957483,
+                9.560653167517007,
+                9.757722815688776
+              ],
+              "frames_vs_native": [
+                4.557251806972789,
+                6.99684444090136,
+                9.936985145620747,
+                11.721457137542517,
+                14.4196395355017,
+                16.65747900722789,
+                18.190868144132654,
+                18.211077008928573
+              ],
+              "future_abs_diff": 0.03373870253562927,
+              "reconstruction": [
+                1.4655811543367347,
+                1.4819767750850341,
+                1.7123591624149659,
+                1.385835193452381,
+                1.754142086522109,
+                1.6539148862670068,
+                1.6253687021683674,
+                1.4379450999149659
+              ],
+              "video_abs_diff": 0.3323034644126892
+            },
+            "render_vs_live_previous_call": null
+          },
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 49,
+            "current_step": 160,
+            "observed_frames": 161,
+            "padded_frames": 0,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              112,
+              116,
+              120,
+              124,
+              128,
+              132,
+              136,
+              140,
+              144,
+              148,
+              152,
+              156,
+              160
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 2050.2965608611703,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 1093,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: put the yellow and white mug in the microwave and close it view 352 15 100 0 0 initstate 0",
+          "rand_device": "cpu",
+          "seed": 1093003341,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "validity": {
+            "native": {
+              "frame_steps": [
+                10.818674930909864,
+                9.81316764987245,
+                9.80743781887755,
+                9.947860198767007,
+                10.447315449617347,
+                9.764053863732993,
+                9.88101881377551,
+                10.308590428358844
+              ],
+              "rebuilt_error": 0.015625
+            },
+            "render": {
+              "action_abs_diff": {
+                "chunk": 0.0027209690306335688,
+                "executed": 0.00288434699177742
+              },
+              "frame_steps": [
+                10.869914567389456,
+                11.650922087585034,
+                10.645484561011905,
+                9.453683035714286,
+                8.99885403380102,
+                9.086326132015307,
+                9.54132453762755,
+                9.405143893494898
+              ],
+              "frames_vs_native": [
+                5.005321269132653,
+                9.139087080144558,
+                13.10383450255102,
+                15.273321242559524,
+                16.6375657684949,
+                16.59814453125,
+                16.675887542517007,
+                16.980003720238095
+              ],
+              "future_abs_diff": 0.03547345846891403,
+              "reconstruction": [
+                1.8668221194727892,
+                1.719869393069728,
+                1.699132387329932,
+                1.4815217102465987,
+                1.780037600977891,
+                1.6276838860544218,
+                1.6189479698129252,
+                1.3831745588860545
+              ],
+              "video_abs_diff": 0.349313348531723
+            },
+            "render_vs_live_previous_call": null
+          },
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 49,
+            "current_step": 170,
+            "observed_frames": 171,
+            "padded_frames": 0,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              122,
+              126,
+              130,
+              134,
+              138,
+              142,
+              146,
+              150,
+              154,
+              158,
+              162,
+              166,
+              170
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 2057.519773952663,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 1093,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: put the yellow and white mug in the microwave and close it view 352 15 100 0 0 initstate 0",
+          "rand_device": "cpu",
+          "seed": 1093003342,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "validity": {
+            "native": {
+              "frame_steps": [
+                10.719075520833334,
+                11.007071774022108,
+                11.285332296981293,
+                10.023557079081632,
+                10.379447677508503,
+                9.841278698979592,
+                9.948770328443878,
+                5.03141940369898
+              ],
+              "rebuilt_error": 0.015625
+            },
+            "render": {
+              "action_abs_diff": {
+                "chunk": 0.0025563922245055437,
+                "executed": 0.0018205915112048388
+              },
+              "frame_steps": [
+                11.1301651519983,
+                9.370137117346939,
+                9.974134380314625,
+                10.817173549107142,
+                9.474406754889456,
+                9.329284252763605,
+                9.079902078018707,
+                8.538873166454081
+              ],
+              "frames_vs_native": [
+                6.234444754464286,
+                10.883915284863946,
+                13.597350659013605,
+                13.475024580144558,
+                14.216667330994898,
+                14.905326583758503,
+                16.78293739370748,
+                16.59860623937075
+              ],
+              "future_abs_diff": 0.03601311892271042,
+              "reconstruction": [
+                1.8174857833758504,
+                1.6358983046343538,
+                1.6613354326105443,
+                1.387838143069728,
+                1.6433122076955782,
+                1.5150669642857142,
+                1.4753102412840136,
+                1.263844600340136
+              ],
+              "video_abs_diff": 0.3546537458896637
+            },
+            "render_vs_live_previous_call": null
+          },
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 49,
+            "current_step": 180,
+            "observed_frames": 181,
+            "padded_frames": 0,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              132,
+              136,
+              140,
+              144,
+              148,
+              152,
+              156,
+              160,
+              164,
+              168,
+              172,
+              176,
+              180
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 2070.211958605796,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 1093,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: put the yellow and white mug in the microwave and close it view 352 15 100 0 0 initstate 0",
+          "rand_device": "cpu",
+          "seed": 1093003343,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "validity": {
+            "native": {
+              "frame_steps": [
+                12.746661750637756,
+                12.042822597789115,
+                11.040221752763605,
+                9.974679129464286,
+                3.893863600127551,
+                5.916915789753402,
+                6.01914593962585,
+                5.450118914753402
+              ],
+              "rebuilt_error": 0.015625
+            },
+            "render": {
+              "action_abs_diff": {
+                "chunk": 0.01338958740234375,
+                "executed": 0.0029174804221838713
+              },
+              "frame_steps": [
+                10.868496226615646,
+                11.138426073554422,
+                10.761137462797619,
+                9.757576663477892,
+                8.135735544217686,
+                5.69537893282313,
+                6.347530027636054,
+                6.288766873937075
+              ],
+              "frames_vs_native": [
+                5.724466544430272,
+                9.030203683035714,
+                11.411860251913266,
+                12.387153884991497,
+                13.766369047619047,
+                13.984285315688776,
+                14.0641707855017,
+                15.338119818239797
+              ],
+              "future_abs_diff": 0.03630588948726654,
+              "reconstruction": [
+                1.7850499574829932,
+                1.6297765199829932,
+                1.6015193186649659,
+                1.3329646311649659,
+                1.5332330197704083,
+                1.3237603635204083,
+                1.2291334502551021,
+                1.1830855389030612
+              ],
+              "video_abs_diff": 0.35749074816703796
+            },
+            "render_vs_live_previous_call": null
+          },
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 49,
+            "current_step": 190,
+            "observed_frames": 191,
+            "padded_frames": 0,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              142,
+              146,
+              150,
+              154,
+              158,
+              162,
+              166,
+              170,
+              174,
+              178,
+              182,
+              186,
+              190
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 2073.6773321405053,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 1093,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: put the yellow and white mug in the microwave and close it view 352 15 100 0 0 initstate 0",
+          "rand_device": "cpu",
+          "seed": 1093003344,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "validity": {
+            "native": {
+              "frame_steps": [
+                10.556956180909864,
+                7.937280771683674,
+                5.479153380102041,
+                4.875003321641157,
+                4.861002604166667,
+                4.102402875212585,
+                4.303249229379252,
+                5.764635150935374
+              ],
+              "rebuilt_error": 0.015625
+            },
+            "render": {
+              "action_abs_diff": {
+                "chunk": 0.013466699048876762,
+                "executed": 0.0066964286379516125
+              },
+              "frame_steps": [
+                10.365503427933673,
+                9.775151466836734,
+                4.837292729591836,
+                5.49631962159864,
+                5.002514482355442,
+                5.825746704931973,
+                5.377022879464286,
+                5.997688137755102
+              ],
+              "frames_vs_native": [
+                6.398763020833333,
+                9.469394398384354,
+                10.286597842261905,
+                11.187961708120747,
+                12.296675701530612,
+                15.310782711522108,
+                15.497644956420068,
+                15.176149952168368
+              ],
+              "future_abs_diff": 0.03481849282979965,
+              "reconstruction": [
+                1.7677109906462585,
+                1.4504842952806123,
+                1.3227273331207483,
+                1.1924160289115646,
+                1.3876654177295917,
+                1.3074079241071428,
+                1.2550920758928572,
+                1.1483112776360545
+              ],
+              "video_abs_diff": 0.34278932213783264
+            },
+            "render_vs_live_previous_call": null
+          },
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 49,
+            "current_step": 200,
+            "observed_frames": 201,
+            "padded_frames": 0,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              152,
+              156,
+              160,
+              164,
+              168,
+              172,
+              176,
+              180,
+              184,
+              188,
+              192,
+              196,
+              200
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 2081.6386109218,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 1093,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: put the yellow and white mug in the microwave and close it view 352 15 100 0 0 initstate 0",
+          "rand_device": "cpu",
+          "seed": 1093003345,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "validity": {
+            "native": {
+              "frame_steps": [
+                5.844440901360544,
+                6.084057451105442,
+                4.847692788052721,
+                3.685898968962585,
+                3.4735929528061225,
+                3.722842261904762,
+                5.404668898809524,
+                7.388612085459184
+              ],
+              "rebuilt_error": 0.015625
+            },
+            "render": {
+              "action_abs_diff": {
+                "chunk": 0.015640394762158394,
+                "executed": 0.02316894568502903
+              },
+              "frame_steps": [
+                4.564104352678571,
+                4.996472417091836,
+                3.7957589285714284,
+                7.140050356079932,
+                4.504683514030612,
+                5.959084024234694,
+                6.766897188562925,
+                8.27396231930272
+              ],
+              "frames_vs_native": [
+                4.625122900722789,
+                8.36349715667517,
+                9.276533269557824,
+                10.204450334821429,
+                10.383865460246598,
+                10.587874016794217,
+                11.121831154336734,
+                11.001733896683673
+              ],
+              "future_abs_diff": 0.031069528311491013,
+              "reconstruction": [
+                1.3924253295068028,
+                1.2182583971088434,
+                1.2478376116071428,
+                1.1843145461309523,
+                1.3707383343962585,
+                1.3157419217687074,
+                1.3541434151785714,
+                1.185144956420068
+              ],
+              "video_abs_diff": 0.3059585392475128
+            },
+            "render_vs_live_previous_call": null
+          },
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 49,
+            "current_step": 210,
+            "observed_frames": 211,
+            "padded_frames": 0,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              162,
+              166,
+              170,
+              174,
+              178,
+              182,
+              186,
+              190,
+              194,
+              198,
+              202,
+              206,
+              210
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 2047.21067706123,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 1093,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: put the yellow and white mug in the microwave and close it view 352 15 100 0 0 initstate 0",
+          "rand_device": "cpu",
+          "seed": 1093003346,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "validity": {
+            "native": {
+              "frame_steps": [
+                5.637589019982993,
+                4.2067987351190474,
+                6.34792862457483,
+                6.768262383078231,
+                8.417287813562925,
+                10.340122767857142,
+                8.500458386479592,
+                9.898367745535714
+              ],
+              "rebuilt_error": 0.015625
+            },
+            "render": {
+              "action_abs_diff": {
+                "chunk": 0.01124409306794405,
+                "executed": 0.014608328230679035
+              },
+              "frame_steps": [
+                4.426070232780612,
+                5.5094301392431975,
+                5.842514349489796,
+                5.874604724702381,
+                9.070564944727892,
+                10.547286883503402,
+                9.564801897321429,
+                8.220191592261905
+              ],
+              "frames_vs_native": [
+                6.363470583545919,
+                9.809590242346939,
+                11.20325786564626,
+                10.801289461096939,
+                12.062606292517007,
+                13.428365486819727,
+                15.513987430909864,
+                17.819940476190474
+              ],
+              "future_abs_diff": 0.03430263698101044,
+              "reconstruction": [
+                1.397776493409864,
+                1.323594281462585,
+                1.2833027742346939,
+                1.1569575095663265,
+                1.4643156090561225,
+                1.4594494047619047,
+                1.4961402529761905,
+                1.2778054581207483
+              ],
+              "video_abs_diff": 0.33779844641685486
+            },
+            "render_vs_live_previous_call": null
+          },
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 49,
+            "current_step": 220,
+            "observed_frames": 221,
+            "padded_frames": 0,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              172,
+              176,
+              180,
+              184,
+              188,
+              192,
+              196,
+              200,
+              204,
+              208,
+              212,
+              216,
+              220
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 2036.2841421738267,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 1093,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: put the yellow and white mug in the microwave and close it view 352 15 100 0 0 initstate 0",
+          "rand_device": "cpu",
+          "seed": 1093003347,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "validity": {
+            "native": {
+              "frame_steps": [
+                6.270119180484694,
+                8.273354458971088,
+                9.6960067230017,
+                8.957635788690476,
+                9.536016555059524,
+                10.822003215348639,
+                10.37484056122449,
+                10.06042397427721
+              ],
+              "rebuilt_error": 0.015625
+            },
+            "render": {
+              "action_abs_diff": {
+                "chunk": 0.01613725908100605,
+                "executed": 0.0050223213620483875
+              },
+              "frame_steps": [
+                4.491981558248299,
+                7.6744492718962585,
+                10.334861288265307,
+                10.201095477253402,
+                6.643348745748299,
+                10.624292490433673,
+                11.224147666879253,
+                11.001723931760203
+              ],
+              "frames_vs_native": [
+                3.6197484853316326,
+                6.920224144345238,
+                9.461608471513605,
+                11.574301791028912,
+                14.866191007653061,
+                15.771112351190476,
+                16.774012143920068,
+                17.27138804740646
+              ],
+              "future_abs_diff": 0.03211715444922447,
+              "reconstruction": [
+                1.3781057344812926,
+                1.3236075680272108,
+                1.3871538849914966,
+                1.2513751594387754,
+                1.6407578656462585,
+                1.587741151147959,
+                1.7143820418792517,
+                1.400556707057823
+              ],
+              "video_abs_diff": 0.316254585981369
+            },
+            "render_vs_live_previous_call": null
+          },
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 49,
+            "current_step": 230,
+            "observed_frames": 231,
+            "padded_frames": 0,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              182,
+              186,
+              190,
+              194,
+              198,
+              202,
+              206,
+              210,
+              214,
+              218,
+              222,
+              226,
+              230
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 2026.22703416273,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 1093,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: put the yellow and white mug in the microwave and close it view 352 15 100 0 0 initstate 0",
+          "rand_device": "cpu",
+          "seed": 1093003348,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "validity": {
+            "native": {
+              "frame_steps": [
+                9.957602572278912,
+                8.939439838435375,
+                11.190824962797619,
+                11.943080357142858,
+                11.487118675595237,
+                12.659760974702381,
+                14.086561968537415,
+                13.55154190582483
+              ],
+              "rebuilt_error": 0.015625
+            },
+            "render": {
+              "action_abs_diff": {
+                "chunk": 0.013852800242602825,
+                "executed": 0.012897600419819355
+              },
+              "frame_steps": [
+                10.438370269982993,
+                6.955646125637755,
+                9.653360172193878,
+                10.980485358205783,
+                11.178461814413266,
+                10.966936383928571,
+                11.408664833120747,
+                12.876966411564625
+              ],
+              "frames_vs_native": [
+                5.553910235969388,
+                9.158173230229592,
+                11.101057610544217,
+                12.863125132865646,
+                15.262110703656463,
+                18.44262529230442,
+                22.492559523809526,
+                24.441070764243197
+              ],
+              "future_abs_diff": 0.035859741270542145,
+              "reconstruction": [
+                1.5219826211734695,
+                1.4848367081207483,
+                1.5905811543367347,
+                1.3337585034013606,
+                1.8225579294217686,
+                1.6226549213435375,
+                1.7430079453656462,
+                1.4932736766581634
+              ],
+              "video_abs_diff": 0.35320717096328735
+            },
+            "render_vs_live_previous_call": null
+          },
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 49,
+            "current_step": 240,
+            "observed_frames": 241,
+            "padded_frames": 0,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              192,
+              196,
+              200,
+              204,
+              208,
+              212,
+              216,
+              220,
+              224,
+              228,
+              232,
+              236,
+              240
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 2031.0239200480282,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 1093,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: put the yellow and white mug in the microwave and close it view 352 15 100 0 0 initstate 0",
+          "rand_device": "cpu",
+          "seed": 1093003349,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "validity": {
+            "native": {
+              "frame_steps": [
+                12.045762250212585,
+                13.37610942814626,
+                13.321003401360544,
+                12.943379304846939,
+                13.082572677508503,
+                14.867406728316327,
+                14.394142617984693,
+                11.669187792304422
+              ],
+              "rebuilt_error": 0.015625
+            },
+            "render": {
+              "action_abs_diff": {
+                "chunk": 0.01252910029143095,
+                "executed": 0.0059674945659935474
+              },
+              "frame_steps": [
+                9.956509752338436,
+                11.095108551232993,
+                11.521241895195578,
+                11.437938456632653,
+                11.597423735119047,
+                13.257855681335034,
+                12.858096168154763,
+                11.468803146258503
+              ],
+              "frames_vs_native": [
+                5.368655665391157,
+                8.941436144770408,
+                11.76887356505102,
+                14.747415763180273,
+                17.365098187712587,
+                21.345258025085034,
+                23.508091517857142,
+                22.422874813988095
+              ],
+              "future_abs_diff": 0.03523119166493416,
+              "reconstruction": [
+                1.7752743675595237,
+                1.6200906143707483,
+                1.7299671821853742,
+                1.4582137542517006,
+                2.05680006377551,
+                1.7979678199404763,
+                1.7954931972789117,
+                1.559075387967687
+              ],
+              "video_abs_diff": 0.3469822108745575
+            },
+            "render_vs_live_previous_call": null
+          },
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 49,
+            "current_step": 250,
+            "observed_frames": 251,
+            "padded_frames": 0,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              202,
+              206,
+              210,
+              214,
+              218,
+              222,
+              226,
+              230,
+              234,
+              238,
+              242,
+              246,
+              250
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 2025.5198678933084,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 1093,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: put the yellow and white mug in the microwave and close it view 352 15 100 0 0 initstate 0",
+          "rand_device": "cpu",
+          "seed": 1093003350,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "validity": {
+            "native": {
+              "frame_steps": [
+                12.681477864583334,
+                12.970756271258503,
+                13.51500385310374,
+                13.237414301658163,
+                8.516043526785714,
+                8.696979963860544,
+                7.4202374309098635,
+                9.968942655187075
+              ],
+              "rebuilt_error": 0.015625
+            },
+            "render": {
+              "action_abs_diff": {
+                "chunk": 0.01224517822265625,
+                "executed": 0.00300641730427742
+              },
+              "frame_steps": [
+                11.539374734268707,
+                10.63558274872449,
+                10.949647241709183,
+                11.963358976403061,
+                10.751272188562925,
+                7.901443585246598,
+                8.01672446322279,
+                8.507732780612244
+              ],
+              "frames_vs_native": [
+                5.439582669005102,
+                9.126617639243197,
+                12.976964418579932,
+                16.673838089923468,
+                16.778419961734695,
+                18.072521391369047,
+                19.4569017059949,
+                22.75932384672619
+              ],
+              "future_abs_diff": 0.03427046164870262,
+              "reconstruction": [
+                1.8856026785714286,
+                1.6679288903061225,
+                1.7956160980017006,
+                1.523776307397959,
+                1.9039680325255102,
+                1.724443292942177,
+                1.5871864370748299,
+                1.3325527476615646
+              ],
+              "video_abs_diff": 0.3372848927974701
+            },
+            "render_vs_live_previous_call": null
+          },
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 49,
+            "current_step": 260,
+            "observed_frames": 261,
+            "padded_frames": 0,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              212,
+              216,
+              220,
+              224,
+              228,
+              232,
+              236,
+              240,
+              244,
+              248,
+              252,
+              256,
+              260
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 2023.0814502574503,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 1093,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: put the yellow and white mug in the microwave and close it view 352 15 100 0 0 initstate 0",
+          "rand_device": "cpu",
+          "seed": 1093003351,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "validity": {
+            "native": {
+              "frame_steps": [
+                12.622292862457483,
+                13.3577042144983,
+                11.937725871598639,
+                11.277752311862244,
+                10.411846965348639,
+                12.133569834183673,
+                12.357783933886054,
+                9.234079373937075
+              ],
+              "rebuilt_error": 0.015625
+            },
+            "render": {
+              "action_abs_diff": {
+                "chunk": 0.0243257787078619,
+                "executed": 0.006113978568464518
+              },
+              "frame_steps": [
+                11.536298894557824,
+                11.65669177827381,
+                10.81820990114796,
+                9.628085804634354,
+                8.951248272746598,
+                10.064831792091837,
+                9.909525138180273,
+                9.838259327168368
+              ],
+              "frames_vs_native": [
+                6.314263791454081,
+                10.759536431760203,
+                13.61957243835034,
+                15.026759141156463,
+                17.18239131590136,
+                19.765219759778912,
+                24.98781289859694,
+                29.788401493409864
+              ],
+              "future_abs_diff": 0.036463476717472076,
+              "reconstruction": [
+                1.932035900297619,
+                1.7472862191751701,
+                1.774563536352041,
+                1.4411504836309523,
+                1.801003799957483,
+                1.596902237457483,
+                1.6101489423894557,
+                1.3425874255952381
+              ],
+              "video_abs_diff": 0.35905107855796814
+            },
+            "render_vs_live_previous_call": null
+          },
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 49,
+            "current_step": 270,
+            "observed_frames": 271,
+            "padded_frames": 0,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              222,
+              226,
+              230,
+              234,
+              238,
+              242,
+              246,
+              250,
+              254,
+              258,
+              262,
+              266,
+              270
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 2033.0944987945259,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 1093,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: put the yellow and white mug in the microwave and close it view 352 15 100 0 0 initstate 0",
+          "rand_device": "cpu",
+          "seed": 1093003352,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "validity": {
+            "native": {
+              "frame_steps": [
+                11.540786431760203,
+                10.353754783163266,
+                10.960352891156463,
+                12.471045254039115,
+                11.718088993409864,
+                7.458698713860544,
+                12.930155851403061,
+                16.050213249362244
+              ],
+              "rebuilt_error": 0.015625
+            },
+            "render": {
+              "action_abs_diff": {
+                "chunk": 0.012920788489282131,
+                "executed": 0.0037109374534338713
+              },
+              "frame_steps": [
+                10.010818585246598,
+                9.052654655612244,
+                9.238231425382653,
+                9.865503427933673,
+                8.847596460459183,
+                10.96503972682823,
+                8.637715242346939,
+                10.950351429634354
+              ],
+              "frames_vs_native": [
+                5.960738201530612,
+                8.938689147534014,
+                11.654067681760203,
+                14.986969201743197,
+                18.795958227040817,
+                23.305800249787413,
+                18.929189253826532,
+                16.847104857568027
+              ],
+              "future_abs_diff": 0.03490835800766945,
+              "reconstruction": [
+                1.9352977519132653,
+                1.5774241337159864,
+                1.5429521417942176,
+                1.335535581420068,
+                1.7191054156037415,
+                1.6345962213010203,
+                1.695003587372449,
+                1.3587671396683674
+              ],
+              "video_abs_diff": 0.34380319714546204
+            },
+            "render_vs_live_previous_call": null
+          },
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 49,
+            "current_step": 280,
+            "observed_frames": 281,
+            "padded_frames": 0,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              232,
+              236,
+              240,
+              244,
+              248,
+              252,
+              256,
+              260,
+              264,
+              268,
+              272,
+              276,
+              280
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 2037.0608987286687,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 1093,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: put the yellow and white mug in the microwave and close it view 352 15 100 0 0 initstate 0",
+          "rand_device": "cpu",
+          "seed": 1093003353,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "validity": {
+            "native": {
+              "frame_steps": [
+                10.846759406887756,
+                12.009157764668368,
+                12.76105110012755,
+                7.05007706207483,
+                14.753039301658163,
+                10.46811224489796,
+                7.6291420865221085,
+                8.395105893920068
+              ],
+              "rebuilt_error": 0.015625
+            },
+            "render": {
+              "action_abs_diff": {
+                "chunk": 0.008989878930151463,
+                "executed": 0.00724051333963871
+              },
+              "frame_steps": [
+                8.624531648596939,
+                9.529506138392858,
+                10.450583944515307,
+                7.975316884566326,
+                18.84917756164966,
+                16.302797486181973,
+                8.698521205357142,
+                10.240161298894558
+              ],
+              "frames_vs_native": [
+                5.988523729804422,
+                9.78450852997449,
+                14.037205702593537,
+                14.76810294430272,
+                16.099307105654763,
+                16.547200520833332,
+                18.185875717474488,
+                19.431494472789115
+              ],
+              "future_abs_diff": 0.035856377333402634,
+              "reconstruction": [
+                1.6317595397534013,
+                1.494492718962585,
+                1.5340202487244898,
+                1.227459343112245,
+                1.8186516794217686,
+                1.5814134247448979,
+                1.5214378720238095,
+                1.3690177242772108
+              ],
+              "video_abs_diff": 0.3530173599720001
+            },
+            "render_vs_live_previous_call": null
+          },
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 49,
+            "current_step": 290,
+            "observed_frames": 291,
+            "padded_frames": 0,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              242,
+              246,
+              250,
+              254,
+              258,
+              262,
+              266,
+              270,
+              274,
+              278,
+              282,
+              286,
+              290
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 2047.8665539994836,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 1093,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: put the yellow and white mug in the microwave and close it view 352 15 100 0 0 initstate 0",
+          "rand_device": "cpu",
+          "seed": 1093003354,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "validity": {
+            "native": {
+              "frame_steps": [
+                13.35791015625,
+                8.404741974914966,
+                12.775653034651361,
+                15.452231478528912,
+                6.070385576105442,
+                6.647627019557823,
+                8.637784996811224,
+                10.23887250212585
+              ],
+              "rebuilt_error": 0.015625
+            },
+            "render": {
+              "action_abs_diff": {
+                "chunk": 0.0122468126937747,
+                "executed": 0.00910295732319355
+              },
+              "frame_steps": [
+                10.437928491709183,
+                8.34654682185374,
+                18.675771285076532,
+                23.85121704931973,
+                25.61826703337585,
+                7.4450799851190474,
+                9.217095822704081,
+                10.633872103528912
+              ],
+              "frames_vs_native": [
+                7.456134406887755,
+                13.399035395408163,
+                17.941353103741495,
+                24.102190290178573,
+                42.6941831420068,
+                41.451052295918366,
+                39.816681946215986,
+                35.61453018707483
+              ],
+              "future_abs_diff": 0.04540170729160309,
+              "reconstruction": [
+                1.806949537627551,
+                1.626142644557823,
+                1.6965348639455782,
+                1.4081566220238095,
+                1.7364510257227892,
+                1.5535548203656462,
+                1.6116270727040816,
+                1.3960259885204083
+              ],
+              "video_abs_diff": 0.4471358358860016
+            },
+            "render_vs_live_previous_call": null
+          },
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 49,
+            "current_step": 300,
+            "observed_frames": 301,
+            "padded_frames": 0,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              252,
+              256,
+              260,
+              264,
+              268,
+              272,
+              276,
+              280,
+              284,
+              288,
+              292,
+              296,
+              300
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 2046.9803283922374,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 1093,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: put the yellow and white mug in the microwave and close it view 352 15 100 0 0 initstate 0",
+          "rand_device": "cpu",
+          "seed": 1093003355,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "validity": {
+            "native": {
+              "frame_steps": [
+                8.868911431760203,
+                6.6837266156462585,
+                10.543789195365646,
+                7.956174266581633,
+                6.405984268707483,
+                13.209582270408163,
+                16.640545280612244,
+                13.465109481292517
+              ],
+              "rebuilt_error": 0.015625
+            },
+            "render": {
+              "action_abs_diff": {
+                "chunk": 0.035145897418260574,
+                "executed": 0.01838727667927742
+              },
+              "frame_steps": [
+                8.987812898596939,
+                21.016103316326532,
+                28.679571242559526,
+                17.606531675170068,
+                14.40832602572279,
+                6.229824351615647,
+                8.210641873937075,
+                8.35857780612245
+              ],
+              "frames_vs_native": [
+                9.95659943664966,
+                23.57228555484694,
+                44.92633264243197,
+                41.8583984375,
+                36.70093603847789,
+                30.371801259566325,
+                27.976715295493197,
+                24.995960884353742
+              ],
+              "future_abs_diff": 0.04946047440171242,
+              "reconstruction": [
+                1.827470636692177,
+                1.689446481717687,
+                1.6997767857142858,
+                1.4276579772534013,
+                1.649815981079932,
+                1.4882779283588434,
+                1.3845032153486394,
+                1.310689705569728
+              ],
+              "video_abs_diff": 0.487081915140152
+            },
+            "render_vs_live_previous_call": null
+          },
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 49,
+            "current_step": 310,
+            "observed_frames": 311,
+            "padded_frames": 0,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              262,
+              266,
+              270,
+              274,
+              278,
+              282,
+              286,
+              290,
+              294,
+              298,
+              302,
+              306,
+              310
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 2037.1727980673313,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 1093,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: put the yellow and white mug in the microwave and close it view 352 15 100 0 0 initstate 0",
+          "rand_device": "cpu",
+          "seed": 1093003356,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "validity": {
+            "native": {
+              "frame_steps": [
+                9.310121704931973,
+                11.510350233843537,
+                16.92614663052721,
+                14.654247050382653,
+                8.359574298469388,
+                5.854518760629252,
+                6.088996731505102,
+                5.512406329719388
+              ],
+              "rebuilt_error": 0.015625
+            },
+            "render": {
+              "action_abs_diff": {
+                "chunk": 0.013020651414990425,
+                "executed": 0.01116245798766613
+              },
+              "frame_steps": [
+                24.3155060852466,
+                18.36789833120748,
+                15.715916640093537,
+                16.353153566113946,
+                9.436666268069727,
+                5.734281994047619,
+                5.378912893282313,
+                5.0769159226190474
+              ],
+              "frames_vs_native": [
+                21.571225951318027,
+                19.41545426764456,
+                17.417443930697278,
+                12.979053730867347,
+                11.379945923681973,
+                12.63066339817177,
+                14.70757599914966,
+                16.6583326690051
+              ],
+              "future_abs_diff": 0.03826497495174408,
+              "reconstruction": [
+                1.9867034704506803,
+                1.8059962266156462,
+                1.967119074192177,
+                1.478176817602041,
+                1.5668679581207483,
+                1.293802481930272,
+                1.1831220769557824,
+                1.1631224755527212
+              ],
+              "video_abs_diff": 0.37670546770095825
+            },
+            "render_vs_live_previous_call": null
+          },
+          "video_inference_steps": 4
+        },
+        {
+          "action_dtype": "torch.float32",
+          "action_horizon": 32,
+          "action_inference_steps": 10,
+          "action_shape": [
+            32,
+            7
+          ],
+          "backend": "longwam",
+          "condition": "idm",
+          "history": {
+            "buffered_frames": 49,
+            "current_step": 320,
+            "observed_frames": 321,
+            "padded_frames": 0,
+            "past_obs_size": 48,
+            "sample_stride": 4,
+            "window_observation_indices": [
+              272,
+              276,
+              280,
+              284,
+              288,
+              292,
+              296,
+              300,
+              304,
+              308,
+              312,
+              316,
+              320
+            ]
+          },
+          "imagine_sigma": 0.9,
+          "inference_latency_ms": 2042.3240941017866,
+          "inference_method": "infer_joint_ar",
+          "input_image_shape": [
+            1,
+            3,
+            224,
+            448
+          ],
+          "model_class": "LongWAM",
+          "model_device": "cuda",
+          "model_dtype": "torch.bfloat16",
+          "num_clean_frames": 4,
+          "num_imagine_frames": 2,
+          "observation": {
+            "camera_concat": "horizontal",
+            "camera_order": [
+              "agentview",
+              "wrist"
+            ],
+            "dataset_stats": "/home/infidea/jiwon-file/research/NRDL/wam-proj/wam_interp/checkpoints/longwam/libero_idm/dataset_stats.json",
+            "longwam_image_shape": [
+              1,
+              3,
+              224,
+              448
+            ],
+            "rotation": "180",
+            "state_key": "default",
+            "task_id": 1093,
+            "trial_index": 0
+          },
+          "observation_window_shape": [
+            1,
+            3,
+            13,
+            224,
+            448
+          ],
+          "prompt": "A video recorded from a robot's point of view executing the following instruction: put the yellow and white mug in the microwave and close it view 352 15 100 0 0 initstate 0",
+          "rand_device": "cpu",
+          "seed": 1093003357,
+          "sigma_shift": null,
+          "text_context_shape": [
+            1,
+            128,
+            4096
+          ],
+          "tiled": false,
+          "trained_action_chunk": 32,
+          "validity": {
+            "native": {
+              "frame_steps": [
+                15.529718723426871,
+                12.621894265518707,
+                7.059038849914966,
+                6.018959927721088,
+                6.023988892431973,
+                1.3943618463010203,
+                0.8755181760204082,
+                0.7766096673044217
+              ],
+              "rebuilt_error": 0.015625
+            },
+            "render": {
+              "action_abs_diff": {
+                "chunk": 0.005583626683801413,
+                "executed": 0.0035574776120483875
+              },
+              "frame_steps": [
+                15.50550395939626,
+                14.188038105867347,
+                6.232514880952381,
+                4.777785528273809,
+                3.385562818877551,
+                2.1004464285714284,
+                1.5539567389455782,
+                1.8685227997448979
+              ],
+              "frames_vs_native": [
+                8.495542357568027,
+                11.161023198341837,
+                10.991533136692176,
+                10.8220596832483,
+                10.928192761479592,
+                10.862553810586734,
+                11.149656542304422,
+                11.36273650085034
+              ],
+              "future_abs_diff": 0.035104285925626755,
+              "reconstruction": [
+                2.0271677030187076,
+                1.6556653911564625,
+                1.2697205835459184,
+                1.172140731292517,
+                1.129789806547619,
+                1.0846254517431972,
+                0.9836807769982994,
+                0.9795984800170068
+              ],
+              "video_abs_diff": 0.3456748127937317
+            },
+            "render_vs_live_previous_call": null
+          },
+          "video_inference_steps": 4
+        }
+      ],
+      "initial_state_index": 0,
+      "instruction": "put the yellow and white mug in the microwave and close it view 352 15 100 0 0 initstate 0",
+      "name": "KITCHEN_SCENE6_put_the_yellow_and_white_mug_in_the_microwave_and_close_it_view_352_15_100_0_0_initstate_0",
+      "policy_steps": 330,
+      "seed": 1093003325,
+      "success": true,
+      "task_id": 1093,
+      "termination_reason": "success",
+      "total_reward": 1.0,
+      "trial_index": 0,
+      "warmup_steps": 30
+    }
+  ]
+}

@@ -17,7 +17,8 @@ def interval(ax, item, y, color):
     x = item["value"]
     ax.plot([lo, hi], [y, y], color=color, lw=2)
     ax.scatter([x], [y], color=color, s=40, zorder=4)
-    ax.text(hi + .13, y, f"{x:+.2f}", color=color, ha="left", va="center", fontsize=10)
+    ax.text(hi + .13, y, f"{x:+.2f}", color=color, ha="left", va="center", fontsize=10,
+            bbox=dict(facecolor="white", edgecolor="none", pad=.7))
 
 
 def draw(output, repeats=None):

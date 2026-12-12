@@ -60,6 +60,17 @@ def test_probe_holds_out_entire_starts():
     assert np.isnan(updated[2:]).all()
 
 
+def test_probe_never_trains_on_repeat_answers():
+    x = np.tile([[0.], [1.]], (3, 1))
+    y = np.array([False, True] * 3)
+    starts = np.array(["a", "b", "c", "d", "a", "b"])
+    available = [True] * 4 + [False] * 2
+    expected = probe.predict(x, y, starts, available)
+    y[4:] = ~y[4:]
+    assert np.isfinite(expected).all()
+    assert np.array_equal(probe.predict(x, y, starts, available), expected)
+
+
 def test_trajectory_only_matches_full_measurement(tmp_path):
     ep = write(tmp_path)
     original = measured([ep])[ep.stem]

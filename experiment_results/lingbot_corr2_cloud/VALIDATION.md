@@ -56,6 +56,32 @@ python "$D/goal_report.py" "$ORIGINAL" "$PILOT_ROOT/scores" "$PILOT_ROOT/termina
 python "$D/image_probe.py" "$ORIGINAL" "$PILOT_ROOT/image_probe_results.json"
 ```
 
+## Three-seed results
+
+[All 207 episode results](repeat_results.json) and [outcome changes and recording checks](audit_results.json) were computed on the server and independently reproduced from the downloaded archives. Both analyses agreed to within 1e-10. The 207 episodes cover 69 starts, with 3 seeds each.
+
+| Study | Seed 42 | Seed 1042 | Seed 2042 | All seeds | Starts with mixed outcomes |
+|---|---:|---:|---:|---:|---:|
+| LIBERO-10 | 20/20 | 20/20 | 19/20 | 59/60 | 1/20 |
+| Selected LIBERO-Plus | 35/49 | 38/49 | 38/49 | 111/147 | 12/49 |
+
+Thirty of 49 variants succeeded every time and seven failed every time. The two repeat seeds disagreed on eight variants despite identical success counts. These are selected variants from earlier Fast-WAM results. Their success rate does not estimate full-suite performance.
+
+Positive values below mean the forecast was closer to execution than a nearest-state lookup. Units are pixels at 128 px resolution. Intervals are 95% percentile intervals over 10,000 task-stratified bootstrap resamples of starts, with seeds nested within starts. The estimate averages within episodes before averaging over starts.
+
+| Sample | Retained intervals | Retained advantage | All intervals | Excluded intervals |
+|---|---:|---:|---:|---:|
+| LIBERO-10 | 384/875 | +1.75 [1.44, 2.07] | −0.46 [−0.70, −0.22] | −2.29 [−2.67, −1.91] |
+| Selected LIBERO-Plus | 1,693/3,500 | +2.06 [1.71, 2.41] | +0.20 [−0.19, 0.61] | −1.27 [−1.83, −0.68] |
+
+The forecast advantage is sensitive to the tracking filter. Across all OOD intervals the forecast error was 2.00 px against tracked execution and 3.69 px against the simulator projection. On retained intervals the corresponding errors were 1.72 and 1.88 px. The discrepancy makes a claim of universal forecast fidelity unwarranted.
+
+In the equal-weight comparison of eight common tasks, the advantage over a **single** lookup partner was 1.82 px larger OOD [1.21, 2.42] on retained intervals. Lookup error increased by 2.16 px, while forecast error itself increased by 0.34 px [0.15, 0.53]. This difference does not demonstrate closer absolute tracking OOD. The one-partner and all-other-start estimates have different reference pools.
+
+Every seed and suite passed the aggregate tracker check. A separate sensitivity analysis removes a start from both evaluation and lookup if *any* seed failed the alignment check, lacked enough motion for that check, or missed the visible gripper bounding box. This affected 17 OOD starts and 1 ID start. Dropping tasks left with fewer than two starts retained 31 OOD and 18 ID starts. Retained-interval advantages were +2.14 and +1.81 px. The all-interval OOD estimate shifted to +0.95 [0.61, 1.30] px. The stricter selection changes the task and variant mix, so this is a sensitivity result.
+
+We also applied the [image classifier to the new seeds](probe_repeats.json). Each fold trained exclusively on seed 42, excluding the target start's entire trajectory. Real and reconstructed OOD balanced accuracies were 80.6% and 80.5% at 1042, and 74.4% and 74.6% at 2042. No goal question met the strict release criteria on either repeat. The classifier was trainable on 41/49 OOD and 18/20 ID starts. The separate terminal reconstruction diagnostic reports padded and unpadded controls by number of repeated frames. No prediction from a partial chunk is added to the original paired gate.
+
 ## Repeats and cross-model pilot
 
 These follow-up runs are exploratory and isolated from the handoff. The two additional base seeds differ by 1,000 because each replan increments its seed. This separates repeats of the same start. Adjacent initial states in a given seed can still share some noise values. We keep the same simulator initialization indices. For LingBot, repeat all 49 selected variants and 20 ID starts. Each lookup uses another start of the same base task within the same seed. Bootstrap resampling keeps all seeds of one start together. The matched comparison first averages eligible intervals within a seed, then seeds within a start, starts within task and finally common tasks. In that comparison the counts after collapsing are starts. Intervals condition on the observed lookup pool. Report all intervals as well as filtered intervals and the excluded subset.
@@ -69,6 +95,9 @@ for seed in 1042 2042; do
     for group in idb ood; do bash scripts/cluster/corr2-cloud.sh repeat "$group" "$seed"; done
 done
 python "$D/repeat_trajectories.py" "$ORIGINAL" "$CORR2_RESULTS_ROOT" "$PILOT_ROOT/repeat_results.json" --track
+# Keep the original ood-*/ and idb-?/ batch directories with their check/ and episodes/ folders.
+python "$D/audit_repeats.py" "$ORIGINAL" "$CORR2_RESULTS_ROOT" "$PILOT_ROOT/audit_results.json"
+python "$D/image_probe.py" "$ORIGINAL" "$PILOT_ROOT/probe_repeats.json" --repeats "$CORR2_RESULTS_ROOT"
 ```
 
 The pilot uses task 0 (soup and tomato sauce). ID uses initial states 7 and 8. OOD uses the two task-0 variants in the existing handoff, 305 and 2402, initial state 0. Seeds are 42, 1042 and 2042. Use the saved LingBot data. The other four models each add 12 episodes. The pilot measures gripper motion only. Run each job serially on one GPU after the repeat jobs. Each backend must reproduce the native action under its recorded seed on the first call of an episode. OpenWAM uses a changing seed per replan in this experiment, overriding the deployment default of 42. The two extra capture paths support main trajectories only.

@@ -119,7 +119,43 @@ All intervals in brackets are percentile 95% bootstrap intervals with 10,000 dra
 
 Only the white-mug-on-plate question passed at suite level. Ten OOD and seven ID goal questions fell below the balanced accuracy requirement on at least one source. Three OOD goal questions also exceeded the false-positive limit. The other major issue is timing. The labeler scored complete chunks. **33 of 35 OOD successes and all 20 ID successes ended after the last scored endpoint.** Capture saved these terminal frames separately. Including their simulator labels would give both classes to four additional OOD and nine additional ID goal questions on real frames. That is a coverage calculation. Accuracy on those frames still needs measurement.
 
-For the next validation, score terminal frames separately, define how to align partial forecasts with the success step, and check both positive and negative examples on held-out starts. Validate reconstructions as well as real frames and review ambiguous imagined examples independently. E12 needs independent full-goal judgments. The sample contains 14 OOD failures, below the current 60 eligible failures required for inferential bucket results. [Per-question validation and coverage](labeler_audit.json)
+E12 needs independent full-goal judgments. The sample contains 14 OOD failures, below the current 60 eligible failures required for inferential bucket results. [Original per-question validation and coverage](labeler_audit.json)
+
+### Terminal validation on the A100, 12 December 2026
+
+**The frozen Qwen2.5-VL-7B labeler missed 48 of 55 successes on actual final images.** An episode counts as a predicted success only when every goal question receives its positive answer. We used the original model revision, prompt, image orientation, resize and strict positive-margin rule. We compared predictions with the conjunction of the simulator predicates at the last executed step. These are labeler errors on real images. They cannot tell us whether an imagined video depicted a correct outcome.
+
+| Real terminal frames | Successes recognized | Successes missed | Failures recognized | False positives |
+| --- | ---: | ---: | ---: | ---: |
+| LIBERO-Plus | 5/35 | 30 | 14/14 | 0 |
+| LIBERO-10 | 2/20 | 18 | No failures sampled | — |
+
+OOD full-goal balanced accuracy was 57.1%. Fourteen negatives give too little evidence for the 2% false-positive check. ID balanced accuracy is undefined because every episode succeeded. These diagnostics reuse the handoff sample and need replication on held-out starts.
+
+We also added only the 53 previously omitted real endpoints to their suites' real-frame question checks. Qwen identified 6/53 complete goals there. Single-class questions fell from five to one OOD and ten to one ID. Only the white-mug-on-plate question passed both the augmented real test and the existing OOD reconstruction test. No ID question passed both. The 53 partial intervals have no saved terminal reconstruction, so the reconstruction test uses the original complete chunks. **Zero episodes have validated coverage for every goal question, even before the OOD group checks.** Automated goal correspondence and E12 bucket estimates remain withheld.
+
+For the 16 endpoints already scored, 31 of 32 question labels matched. On variant 782 the bottom-drawer margin changed from +0.125 to a tie when terminal images were batched by question. Replaying all 49 original frames of that episode in the original order reproduced all 49 drawer decisions. The other goal question was negative in both batches. The augmented analysis keeps the original 16 endpoint scores and counts each image once. [Terminal validation and per-question counts](terminal_validation.json)
+
+### Independent endpoint review
+
+The [review script](terminal.py) selects the forecast at the exact stop step in all 69 episodes. For partial chunks it indexes the separately saved final forecast by timestamp. Using the last decoded frame instead could include predictions after execution ended. The six offline pages mix 69 such forecasts with 69 real endpoints and 69 matched pairs of earlier executed and reconstructed frames. The earlier pair comes from the last complete endpoint strictly before the stop. This review measures visible goal predicates at one time point. The broader E12 assessment of realistic execution also needs an agreed clip-level rubric.
+
+Give each independent reviewer only the six HTML files in `blind/`. Reviewers should work separately and choose **Unclear** for hidden or ambiguous relations. Each page downloads one JSON. Keep each reviewer's six JSONs in a separate folder. The scorer checks responses against simulator truth for the controls, counts abstentions and withholds forecast comparisons pending validation. Retain the key separately. Resolve the validation criteria, ambiguous cases and reviewer agreement before examining any bucket counts.
+
+Use the [cloud measurement environment](../../docs/corr2_cloud.md) with the repository installed and the assembled results root described below. Only the measurement step needs the pinned Qwen checkpoint and a GPU.
+
+```bash
+export PYTHONPATH=scripts:scripts/corr2_confirm
+script=experiment_results/lingbot_corr2_cloud/terminal.py
+root="$HOME/kv_results/corr2"
+out="$HOME/corr2-terminal"
+mkdir -p "$out"
+python "$script" measure "$root" "$out/margins.json"
+python "$script" analyze "$root" "$out/margins.json" "$out/terminal_validation.json"
+python "$script" review "$root" "$out/review"
+# After receiving one complete independent review
+python "$script" score-review "$out/review" "$out/reviewer-1" > "$out/controls-1.json"
+```
 
 ### Reproduce the follow-up
 

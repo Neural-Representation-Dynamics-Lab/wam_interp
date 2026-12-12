@@ -1,5 +1,7 @@
 # LingBot-VA CORR2 handoff results
 
+For the held-out labeler checks and extension protocol, see [E6 validation](VALIDATION.md). Automated goal labels remain withheld.
+
 Completed on 11–12 December 2026, Malaysia time, using an NVIDIA A100 PCIe with 40 GB VRAM.
 
 We executed [Praneeth's CORR2 handoff](../../docs/corr2_handoff.md) to measure how closely LingBot-VA's imagined gripper motion corresponds to the motion the robot executes. All 69 assigned episodes were captured and measured. The saved data include the final imagined and executed frames needed for subsequent goal labeling.

@@ -28,7 +28,8 @@ else
     plus=0; args=(--tasks 0 --inits 7 8); pre=tests/test_corr_capture_libero.py
 fi
 if [[ $stage == prepare ]]; then
-    export UV_CONSTRAINT="$locks/capture.txt"
+    cat "$locks/capture.txt" "$locks/pilot-wan.txt" > "$SCRATCH/wan.txt"
+    export UV_CONSTRAINT="$SCRATCH/wan.txt"
     . "$locks/egl.sh"
     . scripts/cluster/libero_env.sh
     "$UV" venv --python 3.10.19 "$SCRATCH/wan"
@@ -40,6 +41,7 @@ if [[ $stage == prepare ]]; then
     deactivate
     # OpenWAM requires Transformers 5 and its matching hub client.
     grep -Ev '^(transformers|huggingface-hub|tokenizers|hf-xet)==' "$locks/capture.txt" > "$SCRATCH/open.txt"
+    cat "$locks/pilot-open.txt" >> "$SCRATCH/open.txt"
     export UV_CONSTRAINT="$SCRATCH/open.txt"
     "$UV" venv --python 3.10.19 "$SCRATCH/open"
     . "$SCRATCH/open/bin/activate"

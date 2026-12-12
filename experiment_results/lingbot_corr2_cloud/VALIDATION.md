@@ -1,0 +1,102 @@
+# E6 follow-up on LingBot-VA
+
+## Decision for Praneeth
+
+**Withhold automated goal labels and all E12 bucket rates.** No held-out episode has reliable measurements of every required fact. This is a failure of the measurement method. It does not establish that the model imagined an incorrect goal. The motion analysis is separate.
+
+## Checking the labeler
+
+Development used the episode with the smallest SHA-256 of its stem in each suite × base task. The remaining 41 LIBERO-Plus and 10 LIBERO-10 episodes were held out from candidate selection. These are the original seed-42 handoff captures. Earlier work already examined aggregate performance on these captures, so this is exploratory. Our selection and held-out evaluation used [the frozen scorer](validate_goals.py) at commit e037c42. No weights were updated.
+
+The development inputs were the first and last complete end frames (real and same-stream VAE reconstruction) plus the actual stop frame if the episode ended inside a chunk. For each of Qwen2.5-VL-7B-Instruct and Qwen3-VL-8B-Instruct, we compared the original prompt at 448 px, 224 px, an explicit current-state prompt, and a side-by-side initial/current image. An upside-down control was ineligible for selection. The paired version used the first available recorded context on the left. It is a diagnostic extension to the single-image protocol. Neither model received simulator state, success, instructions or future labels. Scores are the positive answer token logit minus the largest competing answer logit. Ties count as negative.
+
+We selected the largest minimum of the two development balanced accuracies, pooled for candidate choice only. Qwen3-VL with the original prompt won at 60.8% on real frames and 60.0% on reconstructions. The 128 px source images were enlarged. Enlarging them cannot recover hidden details.
+
+[Held-out scores and counts](goal_results.json) cover 4,833 answer decisions. We compared the selected model to the saved frozen baseline. Both use all complete chunk ends for the paired comparison and the exact execution stop for the full goal. For the baseline, existing complete endpoint scores take precedence over duplicate scores at the stop. Only previously omitted stops use the terminal rerun. Partial stops have no matching reconstruction in the original data. The [report](goal_report.py) checks every prediction against the correct step and BDDL predicate columns. The table pools questions for diagnosis only. Intervals in the JSON resample whole episodes within each suite, conditional on the selected method.
+
+| Suite | Labeler | Real balanced accuracy | Reconstruction balanced accuracy | Correctly recognized successes | False successes |
+|---|---|---:|---:|---:|---:|
+| LIBERO-10 | Qwen2.5 | 64.8% | 58.5% | 1/10 | No failures available |
+| LIBERO-10 | Qwen3 | 70.2% | 55.6% | 1/10 | No failures available |
+| LIBERO-Plus | Qwen2.5 | 59.2% | 54.5% | 4/30 | 0/11 |
+| LIBERO-Plus | Qwen3 | 60.3% | 50.9% | 7/30 | 1/11 |
+
+The registered gate checks **each question** in both sources. It needs balanced accuracy of at least 85% and false positives at most 2% with at least 50 negative examples. The original code flags smaller negative sets as insufficient and allows a balanced-accuracy-only pass. We report that result and separately require enough negatives before releasing labels. Check both the suite and the relevant perturbation group. For example, the white-mug-on-plate question had only 12 negative OOD frames per source. It passed the original suite check for Qwen3, but its false-positive rate remains uncertain. These counts are frames within episodes, so even 50 negatives would not guarantee 50 independent observations.
+
+## Two more checks
+
+* [A simple supervised image classifier](image_probe.py) used simulator labels, 32 × 32 normalized RGB features and class-balanced ridge regression. It held out whole starts including all reconstructions, fit separately by suite and question, and compared against a model using only elapsed steps. This is a separate analysis of all 69 episodes. Folds without both training classes made 8 OOD and 2 ID episodes unusable for complete goals. On the remaining 41 OOD episodes, image balanced accuracy was 78.8% real and 78.6% reconstructed, with false-positive rates around 17%. On 18 ID episodes, real balanced accuracy reached 91.0% but the clock alone reached 86.0%. Time and task progress can correlate strongly. [Probe counts](image_probe_results.json)
+* [An AI review](ai_review.json) covered all 276 anonymized images on the six original blind pages. Codex saw the earlier aggregate findings and reviewed the images grouped by question, without source labels or the scoring key. It is an exploratory readability check. The reviewer answered every goal question on 32/69 executed terminal frames and got those 32 decisions right. The other 37 were unclear. Of 42 answered earlier real frames, 10 were wrongly labeled complete. On 43 answered earlier reconstructions, 10 were wrongly labeled complete. Only 34/69 forecast frames received a complete judgment. Selective abstention, occlusion and uncertain contact prevent trusting these annotations. A separate human review remains outstanding. Do not share these results or the key with blinded reviewers before annotation.
+
+A useful next check would show the approach and contact over time, with matched controls from before and after a goal predicate changes. Include negative cases where an object is still held above the goal and cases where a closed container hides its contents. Use a separate human reviewer and score on distinct starts. The E12 question about realistic execution needs more than an endpoint image.
+
+## Reproduction
+
+Use the Linux measurement environment in [the cloud guide](../../docs/corr2_cloud.md), a 40 GB A100, and the 69 assembled captures with their original measures. Use only trusted capture archives. Keep the working directory outside the checkout. Run from the repository root. The terminal baseline can be regenerated with [the earlier instructions](README.md). Use the original margin file for an exact comparison.
+
+```bash
+export ORIGINAL="$HOME/kv_results/corr2"
+export PILOT_ROOT="$HOME/kv_results/corr2-validation-v2"
+export D="$PWD/experiment_results/lingbot_corr2_cloud"
+export PYTHONPATH="$PWD/scripts:$PWD/scripts/corr2_confirm:$D"
+export HF_HOME="$PILOT_ROOT/scratch/hf" TORCH_HOME="$PILOT_ROOT/scratch/torch"
+export HF_HUB_DISABLE_XET=1 HF_HUB_DOWNLOAD_TIMEOUT=120
+export OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=2
+mkdir -p "$PILOT_ROOT/scratch"
+UV="$HOME/.local/bin/uv"
+"$UV" venv --python 3.10.19 "$PILOT_ROOT/scratch/venv"
+source "$PILOT_ROOT/scratch/venv/bin/activate"
+"$UV" pip install -c scripts/cluster/corr2_cloud/measure.txt -e . torch torchvision transformers accelerate \
+    huggingface-hub einops Pillow scipy numpy pytest
+python "$D/terminal.py" measure "$ORIGINAL" "$PILOT_ROOT/terminal_margins.json"
+for stage in q25 q3 test; do
+    python "$D/validate_goals.py" "$ORIGINAL" "$PILOT_ROOT/scores" "$stage" || exit 1
+done
+python "$D/goal_report.py" "$ORIGINAL" "$PILOT_ROOT/scores" "$PILOT_ROOT/terminal_margins.json" "$PILOT_ROOT/goal_results.json"
+python "$D/image_probe.py" "$ORIGINAL" "$PILOT_ROOT/image_probe_results.json"
+```
+
+## Repeats and cross-model pilot
+
+These follow-up runs are exploratory and isolated from the handoff. The two additional base seeds differ by 1,000 because each replan increments its seed. This separates repeats of the same start. Adjacent initial states in a given seed can still share some noise values. We keep the same simulator initialization indices. For LingBot, repeat all 49 selected variants and 20 ID starts. Each lookup uses another start of the same base task within the same seed. Bootstrap resampling keeps all seeds of one start together. The matched comparison first averages eligible intervals within a seed, then seeds within a start, starts within task and finally common tasks. In that comparison the counts after collapsing are starts. Intervals condition on the observed lookup pool. Report all intervals as well as filtered intervals and the excluded subset.
+
+The new post-episode control stores a separate JPEG at the exact stop. If execution stops mid-latent, repeat the last observation up to three times to complete the VAE's four-step block. Record the padding in the check JSON. These images stay outside the original measures and should be stratified by padding if used. Any earlier filters, results and treatment of missing original terminal reconstructions are unchanged.
+
+```bash
+set -euo pipefail
+export CORR2_RESULTS_ROOT="$PILOT_ROOT/repeats"
+for seed in 1042 2042; do
+    for group in idb ood; do bash scripts/cluster/corr2-cloud.sh repeat "$group" "$seed"; done
+done
+python "$D/repeat_trajectories.py" "$ORIGINAL" "$CORR2_RESULTS_ROOT" "$PILOT_ROOT/repeat_results.json" --track
+```
+
+The pilot uses task 0 (soup and tomato sauce). ID uses initial states 7 and 8. OOD uses the two task-0 variants in the existing handoff, 305 and 2402, initial state 0. Seeds are 42, 1042 and 2042. Use the saved LingBot data. The other four models each add 12 episodes. The pilot measures gripper motion only. Run each job serially on one GPU after the repeat jobs. Each backend must reproduce the native action under its recorded seed on the first call of an episode. OpenWAM uses a changing seed per replan in this experiment, overriding the deployment default of 42. The two extra capture paths support main trajectories only.
+
+| Policy | What the tracker sees |
+|---|---|
+| LingBot-VA | Native decoded forecast from the streaming video model |
+| Fast-WAM Optional IDM | Decoded, denoised video before action prediction |
+| OpenWAM | Jointly generated video, inverse resized head tile |
+| Faster-WAM | One-step clean estimate from the future cache pass |
+| Long-WAM IDM | Last-velocity estimate extrapolated from the partial denoising endpoint. The action expert receives the noisy future at sigma 0.9. |
+
+Track only offsets 0, 4 and 8 for every backend. Measure the error against simulator projections at 4 and 8 in 128 px equivalent units. Use the other same-task start as the sole lookup partner. Report a maximum real tracking error filter of 2 scaled pixels and an unfiltered estimate. Tracking quality, visibility, temporal compression and observation histories differ across backends. Treat the two clean estimates separately from native video. Two starts per suite cannot establish generalization. Do not pool the architectures or interpret a small advantage as an improvement in task success.
+
+```bash
+python scripts/cluster/corr2_cloud/pilot_assets.py "$PILOT_ROOT/scratch/assets"
+for group in idb ood; do
+    bash scripts/cluster/corr2-pilot.sh prepare "$group"
+done
+for model in longwam_idm openwam fastwam_idm fasterwam; do
+    for group in idb ood; do
+        bash scripts/cluster/corr2-pilot.sh "$model" "$group"
+    done
+done
+python "$D/pilot.py" "$PILOT_ROOT" "$ORIGINAL" "$PILOT_ROOT/pilot_results.json" --track
+# The plot can also be regenerated from the committed seed-42 results alone by dropping --repeats.
+"$UV" pip install matplotlib
+python "$D/plot_validation.py" "$PILOT_ROOT" --repeats "$PILOT_ROOT/repeat_results.json"
+```
+
+Keep the raw episodes, checks, tracker files, six review answers and model margins with the research team. Back up the data outside the rented host before retiring it. The Git checkout contains the code and aggregate reports. The model weights, checkout-specific simulator assets and large capture archives are excluded.

@@ -11,6 +11,7 @@ sys.path[:0] = [str(ROOT / p) for p in ("tests", "scripts", "scripts/corr2_confi
                                         "experiment_results/lingbot_corr2_cloud")]
 import goal_report as report  # noqa: E402
 import image_probe as probe  # noqa: E402
+import pilot  # noqa: E402
 import repeat_trajectories as repeat  # noqa: E402
 import validate_goals as v  # noqa: E402
 from test_corr2 import fake_track, measured, write  # noqa: E402
@@ -65,6 +66,17 @@ def test_trajectory_only_matches_full_measurement(tmp_path):
     got = repeat.tracks(ep, fake_track(ep))
     for k in ("tr_real", "tr_rt", "tr_imag"):
         np.testing.assert_array_equal(got[k], original[k])
+
+
+def test_pilot_common_frame_times_and_lookup(tmp_path):
+    cases = [write(tmp_path, init=i) for i in range(2)]
+    ep = pilot.common_frames(cases[0])
+    assert np.array_equal(ep.it, cases[0].it[:, [0, 4, 8]])
+    assert np.array_equal(ep.jpg["real"], cases[0].jpg["real"][:, [0, 4, 8]])
+    tr = repeat.tracks(ep, fake_track(ep))
+    assert max(r["forecast"] for r in pilot.errors(ep, cases[1], tr)) < 1e-6
+    with pytest.raises(ValueError, match="different start"):
+        pilot.errors(ep, cases[0], tr)
 
 
 def test_seeds_nested_and_filtered_before_averaging():

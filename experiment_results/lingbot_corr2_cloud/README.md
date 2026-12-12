@@ -1,6 +1,6 @@
 # LingBot-VA CORR2 handoff results
 
-For the held-out labeler checks and extension protocol, see [E6 validation](VALIDATION.md). Automated goal labels remain withheld.
+For the held-out labeler checks, three-seed LingBot results and five-model motion pilot, see [E6 validation](VALIDATION.md). Automated goal labels remain withheld.
 
 Completed on 11–12 December 2026, Malaysia time, using an NVIDIA A100 PCIe with 40 GB VRAM.
 

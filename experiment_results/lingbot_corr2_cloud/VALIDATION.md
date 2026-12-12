@@ -1,8 +1,10 @@
-# E6 follow-up on LingBot-VA
+# E6 goal validation and motion correspondence across five models
 
 ## Decision for Praneeth
 
 **Withhold automated goal labels and all E12 bucket rates.** No held-out episode has reliable measurements of every required fact. This is a failure of the measurement method. It does not establish that the model imagined an incorrect goal. The motion analysis is separate.
+
+The [LingBot study](#three-seed-results) covers 207 episodes. The [five-model pilot](#five-model-motion-results) reuses 12 of those episodes and adds 48, for **255 distinct episodes** overall. Only LingBot received the full goal-labeler study. All motion comparisons are observational. They cannot tell us whether changing the forecast would change the action.
 
 ## Checking the labeler
 
@@ -82,6 +84,29 @@ Every seed and suite passed the aggregate tracker check. A separate sensitivity 
 
 We also applied the [image classifier to the new seeds](probe_repeats.json). Each fold trained exclusively on seed 42, excluding the target start's entire trajectory. Real and reconstructed OOD balanced accuracies were 80.6% and 80.5% at 1042, and 74.4% and 74.6% at 2042. No goal question met the strict release criteria on either repeat. The classifier was trainable on 41/49 OOD and 18/20 ID starts. The separate terminal reconstruction diagnostic reports padded and unpadded controls by number of repeated frames. No prediction from a partial chunk is added to the original paired gate.
 
+## Five-model motion results
+
+We finished the [task 0 pilot](pilot_results.json) on 13 December 2026, Malaysia time. Each row has two starts with three seeds each. We tracked the gripper at offsets 0, 4 and 8 and scored offsets 4 and 8. The table gives lookup error minus forecast error in 128 px equivalent units, averaged within each episode and then over six episodes. A positive number favors the forecast. The filter keeps intervals with at most 2 px error when tracking the **real** gripper against simulator projections. Every episode contributed some retained intervals.
+
+| Policy | Suite | Solved | Kept intervals | Kept advantage | All advantage | Projection misses |
+|---|---|---:|---:|---:|---:|---:|
+| LingBot-VA | ID | 6/6 | 48/86 | +0.98 | −0.22 | 0 |
+| LingBot-VA | OOD | 5/6 | 73/129 | +2.60 | +1.07 | 6 |
+| Fast-WAM Optional IDM | ID | 6/6 | 83/141 | +0.96 | −0.37 | 0 |
+| Fast-WAM Optional IDM | OOD | 6/6 | 123/194 | +0.85 | −0.09 | 10 |
+| OpenWAM | ID | 5/6 | 129/188 | +1.78 | +0.74 | 0 |
+| OpenWAM | OOD | 3/6 | 180/282 | +9.76 | +5.73 | 1 |
+| Long-WAM IDM estimate | ID | 6/6 | 87/145 | +0.75 | −0.71 | 0 |
+| Long-WAM IDM estimate | OOD | 6/6 | 81/143 | +0.25 | −0.87 | 0 |
+| Faster-WAM estimate | ID | 6/6 | 51/81 | +0.25 | −0.89 | 0 |
+| Faster-WAM estimate | OOD | 6/6 | 56/90 | +0.39 | −0.73 | 0 |
+
+All five backends had positive retained-interval means in both suites. Across **all** intervals only OpenWAM had a positive mean on ID, and only OpenWAM and LingBot did on OOD. The two-start lookup is fragile. OpenWAM failed variant 305 on all seeds and solved 2402 on all seeds. Each variant supplies the other one's lookup. Its OOD lookup error was 8.33 px and forecast error was 2.60 px across all intervals. The large difference cannot establish a better policy or a more accurate model than the others.
+
+All 60 captures passed the round-trip timing check. Projection misses count sampled steps where the projected point fell outside the gripper box despite at least 300 mask pixels. To exclude suspect lookup partners, we also dropped **both starts for a seed** if either had a miss or failed timing. This left four OOD episodes for LingBot, two for Fast-WAM and four for OpenWAM. Their all-interval advantages became +0.40, +0.31 and +5.55 px, respectively. The Fast-WAM sign depends on a single remaining seed. All other groups were unchanged. This diagnostic is too small for inference.
+
+The repeats used capture revision `57515fe` and the four additional backends used `c6d5a3c`. Recomputing the pilot from the downloaded captures and saved tracks agreed with the server JSON within 1e-10. For the projection sensitivity check, group each suite's `by_episode` entries by the final seed suffix, remove a group if any entry has `projection_misses > 0` or false `align`, then average the remaining `all.advantage` values. The filter and this projection check address different measurement problems.
+
 ## Repeats and cross-model pilot
 
 These follow-up runs are exploratory and isolated from the handoff. The two additional base seeds differ by 1,000 because each replan increments its seed. This separates repeats of the same start. Adjacent initial states in a given seed can still share some noise values. We keep the same simulator initialization indices. For LingBot, repeat all 49 selected variants and 20 ID starts. Each lookup uses another start of the same base task within the same seed. Bootstrap resampling keeps all seeds of one start together. The matched comparison first averages eligible intervals within a seed, then seeds within a start, starts within task and finally common tasks. In that comparison the counts after collapsing are starts. Intervals condition on the observed lookup pool. Report all intervals as well as filtered intervals and the excluded subset.
@@ -125,7 +150,9 @@ done
 python "$D/pilot.py" "$PILOT_ROOT" "$ORIGINAL" "$PILOT_ROOT/pilot_results.json" --track
 # The plot can also be regenerated from the committed seed-42 results alone by dropping --repeats.
 "$UV" pip install matplotlib
-python "$D/plot_validation.py" "$PILOT_ROOT" --repeats "$PILOT_ROOT/repeat_results.json"
+python "$D/plot_validation.py" "$PILOT_ROOT" --repeats "$PILOT_ROOT/repeat_results.json" --pilot "$PILOT_ROOT/pilot_results.json"
 ```
+
+To regenerate both figures from the committed JSON files alone, run `python "$D/plot_validation.py" ./figures --repeats "$D/repeat_results.json" --pilot "$D/pilot_results.json"` with Matplotlib installed.
 
 Keep the raw episodes, checks, tracker files, six review answers and model margins with the research team. Back up the data outside the rented host before retiring it. The Git checkout contains the code and aggregate reports. The model weights, checkout-specific simulator assets and large capture archives are excluded.

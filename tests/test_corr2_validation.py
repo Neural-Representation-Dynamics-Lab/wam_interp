@@ -88,6 +88,8 @@ def test_pilot_common_frame_times_and_lookup(tmp_path):
     assert max(r["forecast"] for r in pilot.errors(ep, cases[1], tr)) < 1e-6
     with pytest.raises(ValueError, match="different start"):
         pilot.errors(ep, cases[0], tr)
+    with pytest.raises(ValueError, match="three-frame"):
+        pilot.errors(ep, cases[1], {**tr, "tr_real": tr["tr_real"][:, :2]})
 
 
 def test_seeds_nested_and_filtered_before_averaging():

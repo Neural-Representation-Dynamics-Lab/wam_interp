@@ -62,6 +62,9 @@ def common_frames(ep):
 def errors(ep, other, tr):
     if other.cluster == ep.cluster or other.task != ep.task or other.meta["seed"] != ep.meta["seed"]:
         raise ValueError("Lookup must use the same seed on a different start of the same task")
+    shape = (len(ep.t0), 3, 1 + len(ep.objects), 2)
+    if any(tr["tr_" + src].shape != shape for src in ("real", "rt", "imag")):
+        raise ValueError(f"Expected three-frame tracks for {ep.stem}")
     rows = []
     scale = 128 / ep.cam["W"]
     for c in range(1, len(ep.t0)):

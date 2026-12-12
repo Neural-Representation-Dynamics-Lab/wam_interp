@@ -72,9 +72,55 @@ def draw(output, repeats=None):
     plt.close(fig)
 
 
+def draw_pilot(output, path):
+    data = json.loads(path.read_text())["models"]
+    labels = {"lingbot_va": "LingBot-VA", "fastwam_idm": "Fast-WAM IDM", "openwam": "OpenWAM",
+              "longwam_idm": "Long-WAM IDM †", "fasterwam": "Faster-WAM †"}
+    fig, axes = plt.subplots(1, 2, figsize=(12.3, 5.45), sharex=True)
+    fig.subplots_adjust(left=.17, right=.93, top=.74, bottom=.26, wspace=.4)
+    fig.text(.04, .91, "Task 0    /    Does the forecast beat a lookup?", weight="bold", fontsize=19)
+    fig.text(.04, .845, "Two starts per suite, three seeds per start. Positive values mean lower gripper error for the forecast.")
+    for ax, key, title in zip(axes, ("idb", "ood"), ("LIBERO-10", "Selected LIBERO-Plus"), strict=True):
+        ax.set_title(title, loc="left", weight="bold", fontsize=12)
+        ax.spines[:].set_visible(False)
+        ax.tick_params(length=0, pad=6)
+        ax.set_axisbelow(True)
+        ax.grid(axis="x", color=GRID)
+        ax.axvline(0, color=NAVY, lw=1)
+        ax.axhline(1.5, color=GRID, ls="--")
+        ax.set_ylim(-.5, 4.5)
+        ax.set_yticks(range(4, -1, -1), list(labels.values()) if key == "idb" else [])
+        for i, name in enumerate(labels):
+            row = data[name][key]
+            y = 4 - i
+            a = row["all"]["advantage"]
+            if row["filtered"]:
+                b = row["filtered"]["advantage"]
+                ax.plot([a, b], [y, y], color=GRID, lw=3)
+                ax.scatter(b, y, color=BLUE, s=55, zorder=3)
+            ax.scatter(a, y, color=NAVY, marker="|", s=175, zorder=4)
+            flag = "" if row["checks_pass"] else " *"
+            ax.text(1.035, y, f'{row["successes"]}/{row["episodes"]}{flag}',
+                    color=RED if flag else NAVY, transform=ax.get_yaxis_transform(), va="center")
+        ax.text(1.035, 1.04, "Solved", transform=ax.transAxes, fontsize=10)
+        ax.set_xlabel("Lookup error − forecast error (px)", labelpad=9)
+        ax.margins(x=.10)
+    fig.text(.04, .115, "┃   All intervals", color=NAVY, weight="bold")
+    fig.text(.21, .115, "●   Tracking error ≤ 2 px", color=BLUE, weight="bold")
+    fig.text(.46, .115, "†   Estimated video", weight="bold")
+    fig.text(.68, .115, "*   Recording check flagged", color=RED, weight="bold")
+    fig.text(.04, .047, "Errors measured 4 and 8 steps after replanning, scaled to 128 px. This pilot cannot establish a model ranking.", fontsize=10)
+    for ext in ("png", "pdf"):
+        fig.savefig(output / f"pilot.{ext}", dpi=180)
+    plt.close(fig)
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("output", type=Path)
     p.add_argument("--repeats", type=Path)
+    p.add_argument("--pilot", type=Path)
     args = p.parse_args()
     draw(args.output, args.repeats)
+    if args.pilot:
+        draw_pilot(args.output, args.pilot)

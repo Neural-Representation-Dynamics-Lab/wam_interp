@@ -66,7 +66,7 @@ case "$mode" in
         else
             args=(--tasks {0..9} --inits 7 8)
         fi
-        args+=(--seed "$2" --branch-every 0 --video-seeds 4 --action-seeds 2) ;;
+        args+=(--seed "$2" --branch-every 0 --video-seeds 4 --action-seeds 2 --terminal-control) ;;
     capture)
         [[ $# == 1 ]] || fail "Specify one handoff batch."
         stage=capture; name=$1

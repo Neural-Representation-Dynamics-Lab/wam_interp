@@ -33,7 +33,7 @@ from wam_interp.evaluations.LIBERO_PLUS.environment import identify_benchmark, i
 from wam_interp.evaluations.LIBERO_PLUS.runner import select_variants
 from wam_interp.evaluations._libero_rollout import _episode_seed, run_libero_episode
 from wam_interp.experiments.corr_capture import (
-    Capture, FasterwamImagery, LingbotImagery, align, mae, overlays, projection, unjpg,
+    Capture, FasterwamImagery, LingbotImagery, align, jpg, mae, overlays, projection, unjpg,
 )
 
 SUITE = "libero_10"
@@ -164,6 +164,30 @@ def checks(cap, arrays, env, wall, files):
     }
 
 
+def terminal_control(cap, path):
+    """Post-episode diagnostic only. Never add padded frames to the measured rollout."""
+    stop = len(cap.rows) - 1
+    im = cap.imagine
+    if not isinstance(im, LingbotImagery):
+        raise ValueError("Terminal reconstruction requires LingBot-VA")
+    missing = stop + 1 - len(im.recon)
+    pad = 0
+    if missing:
+        pending = cap.adapter._frames
+        if missing != len(pending) or missing <= 0 or len(im.recon) != cap.chunks[-1]["t0"] + 1:
+            raise ValueError("Terminal observations do not continue the reconstruction stream")
+        # A Wan temporal latent covers four consecutive steps. Repeat the final
+        # observation only to complete its latent and disclose this separately.
+        pad = (-missing) % 4
+        im.flush([*pending, *([pending[-1]] * pad)])
+    if len(im.recon) != stop + 1 + pad:
+        raise ValueError("Terminal reconstruction has the wrong length")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("xb") as stream:
+        stream.write(jpg(im.recon[stop]))
+    return {"step": stop, "post_episode_frames": missing, "repeated_final_frames": pad}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--model", choices=tuple(PROTOCOL), required=True)
@@ -178,8 +202,11 @@ def main():
     parser.add_argument("--video-seeds", type=int, required=True)
     parser.add_argument("--action-seeds", type=int, required=True)
     parser.add_argument("--verify-branching", action="store_true")
+    parser.add_argument("--terminal-control", action="store_true", help="LingBot only, separate post-run control JPEG")
     parser.add_argument("--video-denoise-steps", type=int, default=0, help="Faster-WAM only (DEPTH1); 0 = native")
     args = parser.parse_args()
+    if args.terminal_control and args.model != "lingbot_va":
+        parser.error("--terminal-control requires lingbot_va")
     if args.branch_every and not (args.video_seeds and args.action_seeds):
         parser.error("branches need at least one video and one action seed")
     branch = (args.branch_every, list(range(args.video_seeds)),
@@ -217,6 +244,8 @@ def main():
             report = {**checks(cap, arrays, envs[0], wall, [path.with_suffix(".npz"), path.with_suffix(".json")]),
                       "branching_bit_identical": identical,
                       "overlays": overlays(arrays, cap.cam, args.output_dir / "check", stem)}
+            if args.terminal_control:
+                report["terminal_control"] = terminal_control(cap, args.output_dir / "terminal_rt" / f"{stem}.jpg")
             (args.output_dir / "check" / f"{stem}.json").write_text(json.dumps(report, indent=1))
             for e in envs:
                 e.close()

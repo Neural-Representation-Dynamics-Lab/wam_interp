@@ -2,6 +2,7 @@
 set -euo pipefail
 
 usage() {
+    echo 'Follow-up: bash scripts/cluster/corr2-cloud.sh repeat {idb,ood} {1042,2042}'
     echo 'Usage: bash scripts/cluster/corr2-cloud.sh doctor | clean | preflight {plus,id,measure} | capture {ood-1..ood-10,idb-a,idb-b} | measure {ood,idb} EPISODES'
 }
 fail() { echo "$*" >&2; exit 2; }
@@ -18,7 +19,7 @@ case ${1:-} in
             ( flock -n 9 || exit 0; rm -rf -- "$dir"; echo "Removed $dir" ) 9<"$dir/.corr2-job"
         done
         exit 0 ;;
-    doctor|capture|preflight|measure) mode=$1; shift ;;
+    doctor|capture|preflight|measure|repeat) mode=$1; shift ;;
     *) usage; exit 2 ;;
 esac
 
@@ -55,6 +56,17 @@ case "$mode" in
             measure) stage=measure; export EPISODES="$repo"; args=() ;;
             *) fail "Unknown preflight: $1" ;;
         esac ;;
+    repeat)
+        [[ $# == 2 && ( $1 == ood || $1 == idb ) && ( $2 == 1042 || $2 == 2042 ) ]] || fail "Specify suite and repeat seed."
+        stage=capture; name="repeat-$1-$2"
+        if [[ $1 == ood ]]; then
+            read -r -a ids <<< "$(xargs < experiment_results/fastwam_e7_rescue/variants.txt)"
+            [[ ${#ids[@]} == 49 ]] || fail "Unexpected variant count"
+            args=(--variants "${ids[@]}" --inits 0)
+        else
+            args=(--tasks {0..9} --inits 7 8)
+        fi
+        args+=(--seed "$2" --branch-every 0 --video-seeds 4 --action-seeds 2) ;;
     capture)
         [[ $# == 1 ]] || fail "Specify one handoff batch."
         stage=capture; name=$1

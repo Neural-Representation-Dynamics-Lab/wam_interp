@@ -1,4 +1,4 @@
-"""CORR2 capture: LingBot-VA or Faster-WAM closed loop on LIBERO-10 with imagined and executed frames at every replan.
+"""CORR2 capture: closed-loop LIBERO-10 with imagined and executed frames at every replan.
 
 Format and timing rules are in tasks/corr2.md ("Capture format", A2, A4) and the corr_capture module docstring.
 Writes OUT/episodes/<stem>.npz|json, and OUT/check/<stem>.json (G-align, EEF projection, V3, timing, size) with three
@@ -39,6 +39,11 @@ from wam_interp.experiments.corr_capture import (
 SUITE = "libero_10"
 PLUS = "libero_plus"  # json suite of LIBERO-Plus libero_10 variants (OOD)
 PROTOCOL = {
+    "longwam_idm": {"num_steps_wait": 30, "max_steps": 700, "camera_resolution": 256, "replan_steps": 10,
+                    "action_horizon": 32, "inference_options": {"condition": "idm", "num_inference_steps": 10}},
+    "openwam": {"num_steps_wait": 30, "max_steps": 700, "camera_resolution": 256, "replan_steps": 10,
+                "action_horizon": 32, "inference_options": {"condition": "joint", "num_video_frames": 9,
+                                                            "num_inference_steps": 10, "rand_device": "cpu"}},
     "lingbot_va": {"num_steps_wait": 5, "max_steps": 796, "camera_resolution": 128, "replan_steps": 16,  # README
                    "action_horizon": 16, "inference_options": {"condition": "video", "num_inference_steps": 20}},
     # DREAM3 (tasks/scripts/submit_dream3.sh): fasterwam_kv_sweep.py defaults, --prefix-steps 16, libero_10 max 700
@@ -57,6 +62,28 @@ PROTOCOL = {
 def load(model, checkpoint, depth):
     if model != "fasterwam" and depth:
         raise ValueError("--video-denoise-steps is Faster-WAM only")
+    if model == "longwam_idm":
+        from wam_interp.experiments.corr_capture_extra import LongwamImagery
+        from wam_interp.models.longwam.libero_adapter import LongWAMLiberoAdapter
+        from wam_interp.models.longwam.loader import load_longwam
+
+        net = load_longwam(checkpoint / "config.yaml", checkpoint / "model.pt")
+        adapter = LongWAMLiberoAdapter(net, dataset_stats=checkpoint / "dataset_stats.json")
+        return adapter, LongwamImagery(adapter)
+    if model == "openwam":
+        from wam_interp.experiments.corr_capture_extra import OpenwamImagery
+        from wam_interp.models.openwam.libero_adapter import OpenWAMLiberoAdapter
+        from wam_interp.models.openwam.loader import load_openwam
+
+        class SeededOpenWAM(OpenWAMLiberoAdapter):
+            def inference_defaults(self):
+                # Use the same episode + replan rule as the other captures instead of a constant 42.
+                options = super().inference_defaults()
+                options.pop("seed", None)
+                return options
+
+        adapter = SeededOpenWAM(load_openwam(checkpoint, decode_video=True))
+        return adapter, OpenwamImagery(adapter)
     if model == "lingbot_va":
         from wam_interp.models.lingbot_va.libero_adapter import LingBotVALiberoAdapter
         from wam_interp.models.lingbot_va.loader import load_lingbot_va
@@ -205,6 +232,8 @@ def main():
     parser.add_argument("--terminal-control", action="store_true", help="LingBot only, separate post-run control JPEG")
     parser.add_argument("--video-denoise-steps", type=int, default=0, help="Faster-WAM only (DEPTH1); 0 = native")
     args = parser.parse_args()
+    if args.model in ("longwam_idm", "openwam") and (args.branch_every or args.verify_branching):
+        parser.error("Long-WAM and OpenWAM support main rollouts only")
     if args.terminal_control and args.model != "lingbot_va":
         parser.error("--terminal-control requires lingbot_va")
     if args.branch_every and not (args.video_seeds and args.action_seeds):

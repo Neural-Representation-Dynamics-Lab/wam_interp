@@ -8,7 +8,7 @@ import pytest
 import torch
 
 from wam_interp.interventions.future_conditioning import (
-    PARTIAL_PERCENTS, FasterWAMFutureAblation, FutureAblationPolicy,
+    PARTIAL_PERCENTS, FastWAMFutureAblation, FasterWAMFutureAblation, FutureAblationPolicy, mask_columns,
 )
 from wam_interp.types import InferenceResult
 
@@ -133,3 +133,43 @@ def test_unknown_condition_is_rejected():
 def test_policy_can_be_deep_copied():
     _, _, policy = make_policy("future_mask")
     assert copy.deepcopy(policy).condition == "future_mask"
+
+
+class TinyFastWAM:
+    """Joint mask as on Fast-WAM's IDM path: every row sees every key."""
+
+    def _build_mot_attention_mask(self, video_seq_len, action_seq_len, video_tokens_per_frame, device):
+        total = video_seq_len + action_seq_len
+        return torch.ones(total, total, dtype=torch.bool, device=device)
+
+
+def fastwam_mask(condition, video_len=VIDEO_LEN, frame=2):
+    model = TinyFastWAM()
+    ablation = FastWAMFutureAblation(model)
+    ablation.condition = condition
+    return model._build_mot_attention_mask(video_seq_len=video_len, action_seq_len=ACTION_LEN,
+                                           video_tokens_per_frame=frame, device=torch.device("cpu"))
+
+
+@pytest.mark.parametrize("condition", ["future_mask", "current_mask", "future1_mask", "future2_mask",
+                                       "current_mask_50", "future1_mask_50"])
+def test_fastwam_masks_drop_keys_only_from_action_rows(condition):
+    mask = fastwam_mask(condition)
+    columns = mask_columns(condition, 2)
+    dropped = list(range(VIDEO_LEN))[columns] if isinstance(columns, slice) else columns.tolist()
+    kept = [c for c in range(VIDEO_LEN + ACTION_LEN) if c not in dropped]
+    assert dropped and not mask[VIDEO_LEN:, dropped].any()
+    assert mask[VIDEO_LEN:, kept].all() and mask[:VIDEO_LEN].all()
+
+
+def test_fastwam_normal_leaves_the_mask_alone_on_both_paths():
+    assert fastwam_mask("normal").all()
+    assert fastwam_mask("normal", video_len=2).all()
+
+
+def test_fastwam_rejects_a_mask_without_future_frames_and_resample():
+    with pytest.raises(ValueError, match="two future latent frames"):
+        fastwam_mask("future_mask", video_len=2)
+    with pytest.raises(ValueError, match="no 'resample' condition"):
+        fastwam_mask("resample")
+

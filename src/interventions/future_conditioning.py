@@ -7,6 +7,9 @@ logit of 0 and a share of the weight. A partial mask, ``<mask>_<percent>``, remo
 frame's positions. The subset is fixed, nested across percentages and the same within frames 0 and 1,
 so ``current_mask_50`` and ``future1_mask_50`` remove matching positions.
 ``resample`` keeps the current frame and swaps in the future K/V built from other future noise.
+
+Fast-WAM's IDM path has the same three latent frames, but one joint mask serves every layer and the
+action rows see all of the video, so its masks drop the keys from the action rows of that mask.
 """
 
 from dataclasses import replace
@@ -19,6 +22,22 @@ PARTIAL_PERCENTS = (25, 50, 75, 90, 95)
 PARTIAL_MASKS = tuple(f"{name}_{p}" for name in ("current_mask", "future1_mask") for p in PARTIAL_PERCENTS)
 MASKS = (*FULL_MASKS, *PARTIAL_MASKS)
 CONDITIONS = ("normal", *MASKS, "resample")
+
+
+def mask_columns(condition: str, frame: int, subset_seed: int = 0):
+    """Key columns ``condition`` removes when a latent frame has ``frame`` tokens.
+
+    A slice for whole frames, sorted indices for a partial mask, None for a condition that masks nothing.
+    """
+    if condition in FULL_MASKS:
+        first, last = FULL_MASKS[condition]
+        return slice(first * frame, last * frame)
+    if condition not in PARTIAL_MASKS:
+        return None
+    name, _, percent = condition.rpartition("_")
+    count = int(int(percent) * frame / 100 + 0.5)
+    order = torch.randperm(frame, generator=torch.Generator().manual_seed(subset_seed))
+    return FULL_MASKS[name][0] * frame + order[:count].sort().values
 
 
 class FasterWAMFutureAblation:
@@ -39,17 +58,7 @@ class FasterWAMFutureAblation:
         self.mot.prefill_video_cache = self.prefill
 
     def columns(self, condition: str, video_seq_len: int):
-        """Key columns ``condition`` removes: a slice for whole frames, sorted indices for a partial mask."""
-        frame = video_seq_len // self.latent_frames
-        if condition in FULL_MASKS:
-            first, last = FULL_MASKS[condition]
-            return slice(first * frame, last * frame)
-        if condition not in PARTIAL_MASKS:
-            return None
-        name, _, percent = condition.rpartition("_")
-        count = int(int(percent) * frame / 100 + 0.5)
-        order = torch.randperm(frame, generator=torch.Generator().manual_seed(self.subset_seed))
-        return FULL_MASKS[name][0] * frame + order[:count].sort().values
+        return mask_columns(condition, video_seq_len // self.latent_frames, self.subset_seed)
 
     def forward_action(self, **kwargs):
         video_seq_len = kwargs["video_seq_len"]
@@ -87,6 +96,34 @@ class FasterWAMFutureAblation:
                 for layer, donor in zip(cache, self.donor_future)]
 
 
+class FastWAMFutureAblation:
+    """Patches one Fast-WAM IDM model in place; ``condition`` is ``normal`` or a mask.
+
+    Only the action rows of the joint mask change, so the video rows and the video K/V cache stay as
+    generated. A mask on the first_frame path, which has no future frames, is an error.
+    """
+
+    def __init__(self, model: Any, subset_seed: int = 0):
+        self.subset_seed = subset_seed
+        self.condition = "normal"
+        self._build = model._build_mot_attention_mask
+        model._build_mot_attention_mask = self.build
+
+    def build(self, video_seq_len, action_seq_len, video_tokens_per_frame, device):
+        mask = self._build(video_seq_len=video_seq_len, action_seq_len=action_seq_len,
+                           video_tokens_per_frame=video_tokens_per_frame, device=device)
+        if self.condition == "normal":
+            return mask
+        columns = mask_columns(self.condition, video_tokens_per_frame, self.subset_seed)
+        if columns is None:
+            raise ValueError(f"Fast-WAM has no {self.condition!r} condition")
+        if video_seq_len != 3 * video_tokens_per_frame:
+            raise ValueError("Masks assume one current and two future latent frames, got "
+                             f"{video_seq_len} video tokens at {video_tokens_per_frame} per frame")
+        mask[video_seq_len:, columns if isinstance(columns, slice) else columns.to(device)] = False
+        return mask
+
+
 class FutureAblationPolicy:
     """Evaluation adapter that runs one condition and can measure how far probe conditions move the chunk.
 
@@ -96,7 +133,7 @@ class FutureAblationPolicy:
     because the evaluator already stores it once per run.
     """
 
-    def __init__(self, adapter: Any, ablation: FasterWAMFutureAblation, condition: str = "normal",
+    def __init__(self, adapter: Any, ablation: Any, condition: str = "normal",
                  probes: tuple[str, ...] = (), executed_steps: int = 10, resample_offset: int = 10_000):
         for name in (condition, *probes):
             if name not in CONDITIONS:

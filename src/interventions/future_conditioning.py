@@ -10,6 +10,9 @@ so ``current_mask_50`` and ``future1_mask_50`` remove matching positions.
 
 Fast-WAM's IDM path has the same three latent frames, but one joint mask serves every layer and the
 action rows see all of the video, so its masks drop the keys from the action rows of that mask.
+
+Long-WAM and LingBot-VA have no trained path without the future. There ``future_mask`` hides the generated
+frames from the action tokens and ``past_mask`` hides as many tokens of the frames observed last.
 """
 
 from dataclasses import replace
@@ -22,6 +25,7 @@ PARTIAL_PERCENTS = (25, 50, 75, 90, 95)
 PARTIAL_MASKS = tuple(f"{name}_{p}" for name in ("current_mask", "future1_mask") for p in PARTIAL_PERCENTS)
 MASKS = (*FULL_MASKS, *PARTIAL_MASKS)
 CONDITIONS = ("normal", *MASKS, "resample")
+FUTURE_OR_PAST = ("normal", "future_mask", "past_mask")
 
 
 def mask_columns(condition: str, frame: int, subset_seed: int = 0):
@@ -122,6 +126,93 @@ class FastWAMFutureAblation:
                              f"{video_seq_len} video tokens at {video_tokens_per_frame} per frame")
         mask[video_seq_len:, columns if isinstance(columns, slice) else columns.to(device)] = False
         return mask
+
+
+class LongWAMFutureAblation:
+    """Patches one Long-WAM IDM model in place; ``condition`` is one of FUTURE_OR_PAST.
+
+    The action rows of the joint mask lose the imagined frames, or as many of the most recent history frames.
+    The video rows stay, so the history and the imagined frames are computed as in a normal call.
+    """
+
+    def __init__(self, model: Any):
+        self.model = model
+        self.condition = "normal"
+        self._build = model._build_mot_attention_mask
+        model._build_mot_attention_mask = self.build
+
+    def build(self, **kwargs):
+        mask = self._build(**kwargs)
+        if self.condition == "normal":
+            return mask
+        if self.condition not in FUTURE_OR_PAST:
+            raise ValueError(f"Long-WAM has no {self.condition!r} condition")
+        frame, video = kwargs["video_tokens_per_frame"], kwargs["video_seq_len"]
+        history, future = int(self.model.num_clean_frames), int(kwargs.get("num_imagine_frames", 0))
+        if not 0 < future <= history or video != (history + future) * frame:
+            raise ValueError(f"Masks assume {history} history and at least one imagined latent frame, got "
+                             f"{future} imagined frames and {video} video tokens at {frame} per frame")
+        first = history if self.condition == "future_mask" else history - future
+        mask[video:, first * frame:(first + future) * frame] = False
+        return mask
+
+
+class LingBotVAFutureAblation:
+    """Patches one LingBot-VA runtime in place; ``condition`` is one of FUTURE_OR_PAST.
+
+    The action tokens attend to every valid entry of the K/V cache. A mask leaves the cache as it is and drops
+    entries from what the action passes of a chunk read: the chunk's predicted video, or the video chunk observed
+    last. An episode's first chunk has no observed chunk and its predicted video starts with the observation's
+    latent frame, so there ``future_mask`` keeps that frame and ``past_mask`` drops only it.
+    """
+
+    def __init__(self, model: Any):
+        self.model = model
+        self.condition = "normal"
+        self._forward = model.transformer.forward
+        model.transformer.forward = self.forward
+
+    def hidden(self, cache):
+        """Cache slots the condition hides. Called before a pass writes its action tokens, when the predicted
+        entries are the chunk's video; slots are handed out in ascending order, so they are in token order."""
+        video = (cache["mask"] & cache["is_pred"]).nonzero().squeeze(-1)
+        chunk_id = cache["id"][video].unique()
+        if not video.numel() or video.numel() % self.model.config.frame_chunk_size or chunk_id.numel() != 1:
+            raise RuntimeError("The cache does not hold one predicted video chunk")
+        frame = video.numel() // self.model.config.frame_chunk_size
+        first_chunk = self.model.frame_st_id == 0
+        if self.condition == "future_mask":
+            return video[frame:] if first_chunk else video
+        if first_chunk:
+            return video[:frame]
+        # Entries are written as observed video, executed actions, predicted video, so ids step by two.
+        observed = (cache["mask"] & ~cache["is_pred"] & (cache["id"] == chunk_id - 2)).nonzero().squeeze(-1)
+        if observed.numel() != video.numel():
+            raise RuntimeError("The cache does not hold the video chunk observed last")
+        return observed
+
+    def forward(self, input_dict, update_cache=0, cache_name="pos", action_mode=False, **kwargs):
+        kwargs.update(update_cache=update_cache, cache_name=cache_name, action_mode=action_mode)
+        # update_cache 2 writes the executed actions after a chunk; only a chunk's own action passes are masked.
+        if self.condition == "normal" or not action_mode or update_cache == 2:
+            return self._forward(input_dict, **kwargs)
+        if self.condition not in FUTURE_OR_PAST:
+            raise ValueError(f"LingBot-VA has no {self.condition!r} condition")
+        patched = []
+        for attention in self.model._cache_attentions():
+            cache, attend = attention.attn_caches[cache_name], attention.attn_op
+
+            def attn_op(query, key, value, cache=cache, attend=attend, hidden=self.hidden(cache)):
+                keep = ~torch.isin(cache["mask"].nonzero().squeeze(-1), hidden)
+                return attend(query, key[:, keep], value[:, keep])
+
+            attention.attn_op = attn_op
+            patched.append((attention, attend))
+        try:
+            return self._forward(input_dict, **kwargs)
+        finally:
+            for attention, attend in patched:
+                attention.attn_op = attend
 
 
 class FutureAblationPolicy:

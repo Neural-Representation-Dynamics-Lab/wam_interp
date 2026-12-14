@@ -8,7 +8,8 @@ import pytest
 import torch
 
 from wam_interp.interventions.future_conditioning import (
-    PARTIAL_PERCENTS, FastWAMFutureAblation, FasterWAMFutureAblation, FutureAblationPolicy, mask_columns,
+    PARTIAL_PERCENTS, FastWAMFutureAblation, FasterWAMFutureAblation, FutureAblationPolicy, LingBotVAFutureAblation,
+    LongWAMFutureAblation, mask_columns,
 )
 from wam_interp.types import InferenceResult
 
@@ -173,3 +174,139 @@ def test_fastwam_rejects_a_mask_without_future_frames_and_resample():
     with pytest.raises(ValueError, match="no 'resample' condition"):
         fastwam_mask("resample")
 
+
+
+class TinyLongWAM:
+    """Joint mask as on Long-WAM's IDM path: four history and two imagined latent frames, every row sees every key."""
+
+    num_clean_frames = 4
+
+    def _build_mot_attention_mask(self, video_seq_len, action_seq_len, video_tokens_per_frame, device,
+                                  num_imagine_frames=0):
+        total = video_seq_len + action_seq_len
+        return torch.ones(total, total, dtype=torch.bool, device=device)
+
+
+def longwam_mask(condition, imagined=2, frames=6):
+    model = TinyLongWAM()
+    ablation = LongWAMFutureAblation(model)
+    ablation.condition = condition
+    return model._build_mot_attention_mask(video_seq_len=2 * frames, action_seq_len=ACTION_LEN,
+                                           video_tokens_per_frame=2, device=torch.device("cpu"),
+                                           num_imagine_frames=imagined)
+
+
+@pytest.mark.parametrize("condition, columns", [("future_mask", (8, 12)), ("past_mask", (4, 8))])
+def test_longwam_masks_drop_frames_only_from_action_rows(condition, columns):
+    mask = longwam_mask(condition)
+    kept = [c for c in range(12 + ACTION_LEN) if not columns[0] <= c < columns[1]]
+    assert not mask[12:, columns[0]:columns[1]].any()
+    assert mask[12:, kept].all() and mask[:12].all()
+
+
+def test_longwam_normal_leaves_the_mask_alone_and_other_shapes_are_rejected():
+    assert longwam_mask("normal").all() and longwam_mask("normal", imagined=0, frames=4).all()
+    with pytest.raises(ValueError, match="imagined"):
+        longwam_mask("future_mask", imagined=0, frames=4)
+    with pytest.raises(ValueError, match="no 'resample' condition"):
+        longwam_mask("resample")
+
+
+FRAME, CHUNK = 2, 4  # tokens per latent frame, latent frames per chunk
+
+
+class TinyAttention:
+    """LingBot-VA's cached self-attention: a pass writes its tokens into free slots and reads every valid slot."""
+
+    def __init__(self, slots=40):
+        self.attn_caches = {"pos": {"mask": torch.zeros(slots, dtype=torch.bool), "id": torch.full((slots,), -1),
+                                    "is_pred": torch.zeros(slots, dtype=torch.bool)}}
+        self.attn_op = lambda query, key, value: key
+        self.read = []
+
+    def write(self, count, is_pred):
+        cache = self.attn_caches["pos"]
+        slots = (~cache["mask"]).nonzero().squeeze(-1)[:count]
+        new_id = cache["id"][cache["mask"]].max() + 1 if cache["mask"].any() else 0
+        cache["mask"][slots], cache["id"][slots], cache["is_pred"][slots] = True, new_id, is_pred
+        return slots
+
+    def forward(self, count, update_cache):
+        cache = self.attn_caches["pos"]
+        slots = self.write(count, update_cache == 1)
+        valid = cache["mask"].nonzero().squeeze(-1)
+        self.read.append(self.attn_op(None, valid[None], valid[None])[0].tolist())
+        if update_cache == 0:
+            cache["mask"][slots] = False
+
+
+class TinyLingBotVA:
+    """A runtime whose cache holds ``observed`` executed chunks and the predicted video of the next one."""
+
+    def __init__(self, observed):
+        self.config = SimpleNamespace(frame_chunk_size=CHUNK)
+        self.frame_st_id = observed * CHUNK
+        self.attentions = [TinyAttention(), TinyAttention()]
+        self.transformer = SimpleNamespace(forward=self.forward)
+        for attention in self.attentions:
+            for _ in range(observed):
+                attention.write(FRAME * CHUNK, False)
+                attention.write(CHUNK, False)
+            attention.write(FRAME * CHUNK, True)
+
+    def _cache_attentions(self):
+        return self.attentions
+
+    def forward(self, input_dict, update_cache=0, cache_name="pos", action_mode=False):
+        for attention in self.attentions:
+            attention.forward(CHUNK if action_mode else FRAME * CHUNK, update_cache)
+
+    def slots(self, chunk_id):
+        cache = self.attentions[0].attn_caches["pos"]
+        return (cache["mask"] & (cache["id"] == chunk_id)).nonzero().squeeze(-1).tolist()
+
+
+@pytest.mark.parametrize("observed, condition, hidden", [
+    (2, "future_mask", lambda model: model.slots(4)), (2, "past_mask", lambda model: model.slots(2)),
+    (0, "future_mask", lambda model: model.slots(0)[FRAME:]), (0, "past_mask", lambda model: model.slots(0)[:FRAME]),
+])
+def test_lingbot_masks_hide_one_video_chunk_from_the_action_passes(observed, condition, hidden):
+    model = TinyLingBotVA(observed)
+    ablation = LingBotVAFutureAblation(model)
+    before = {name: value.clone() for name, value in model.attentions[0].attn_caches["pos"].items()}
+    hidden, everything = hidden(model), before["mask"].nonzero().squeeze(-1).tolist()
+    assert len(hidden) in (FRAME, (CHUNK - 1) * FRAME, CHUNK * FRAME)
+
+    ablation.condition = condition
+    model.transformer.forward({}, update_cache=0, action_mode=True)
+    for attention in model.attentions:
+        action = [slot for slot in attention.read[-1] if slot not in everything]
+        assert len(action) == CHUNK
+        assert sorted(attention.read[-1]) == sorted(set(everything) - set(hidden) | set(action))
+        cache, valid = attention.attn_caches["pos"], before["mask"]
+        assert torch.equal(cache["mask"], valid)  # the entries the next chunk reads are the normal ones
+        assert all(torch.equal(cache[name][valid], before[name][valid]) for name in ("id", "is_pred"))
+        assert attention.attn_op(None, "key", None) == "key"  # the attention itself is put back
+
+    model.transformer.forward({}, update_cache=0, action_mode=False)
+    assert set(everything) <= set(model.attentions[0].read[-1])
+    model.transformer.forward({}, update_cache=2, action_mode=True)
+    assert set(everything) <= set(model.attentions[0].read[-1])
+
+
+def test_lingbot_last_action_pass_is_masked_and_normal_reads_everything():
+    model = TinyLingBotVA(observed=2)
+    ablation = LingBotVAFutureAblation(model)
+    video = model.slots(4)
+    ablation.condition = "future_mask"
+    model.transformer.forward({}, update_cache=1, action_mode=True)  # writes the predicted actions
+    assert not set(video) & set(model.attentions[0].read[-1]) and len(model.slots(5)) == CHUNK
+    assert set(model.slots(5)) <= set(model.attentions[0].read[-1])
+
+    model = TinyLingBotVA(observed=2)
+    ablation = LingBotVAFutureAblation(model)
+    model.transformer.forward({}, update_cache=0, action_mode=True)
+    assert set(model.slots(4)) <= set(model.attentions[0].read[-1])
+    ablation.condition = "resample"
+    with pytest.raises(ValueError, match="no 'resample' condition"):
+        model.transformer.forward({}, update_cache=0, action_mode=True)

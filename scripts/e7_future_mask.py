@@ -3,13 +3,14 @@
 Does acting without the generated future cost more on OOD than on ID, and more than an action change of that size
 would? Neither model has a trained path without its future, so the generated frames are hidden from the action
 tokens at inference (future_mask). Two controls: past_mask hides as many tokens of the frames observed last, and
-the injected change of e7_fastwam_action_change.py. Episodes and seeds are those of e7_fastwam_normal.py, run with
-each model's own episode settings.
+the injected change of e7_fastwam_action_change.py. future_mask_<percent> and past_mask_<percent> hide only that
+share of each of those frames, for when the full mask leaves no successes to compare. Episodes and seeds are those
+of e7_fastwam_normal.py, run with each model's own episode settings.
 
-run     rollouts under one condition: normal, future_mask or past_mask.
-record  normal rollouts that also store, at every call, the change future_mask makes to the executed steps from
-        the same state and call seed (normalized actions). The extra call changes nothing, so the episodes are the
-        normal ones.
+run     rollouts under one condition: normal, future_mask or past_mask, the masks also with a share.
+record  normal rollouts that also store, at every call, the change the mask in --condition (default future_mask)
+        makes to the executed steps from the same state and call seed (normalized actions). The extra call changes
+        nothing, so the episodes are the normal ones.
 inject  normal rollouts where every call adds one recorded change to its executed steps, drawn independently from
         the bank's changes of that shape (LingBot-VA executes 12 steps in an episode's first chunk and 16 after).
         Draws depend only on the episode's first call seed and the call index, so reruns are identical.
@@ -38,7 +39,7 @@ from wam_interp.evaluations.LIBERO import LiberoEvalConfig
 from wam_interp.evaluations.LIBERO_PLUS import LiberoPlusEvalConfig, evaluate_libero_plus
 from wam_interp.evaluations.provenance import file_hash
 from wam_interp.interventions.future_conditioning import (
-    FUTURE_OR_PAST, LingBotVAFutureAblation, LongWAMFutureAblation,
+    LingBotVAFutureAblation, LongWAMFutureAblation, split_share,
 )
 
 
@@ -103,13 +104,13 @@ MODELS = {"longwam": LongWAM, "lingbot_va": LingBotVA}
 
 
 class ChangeRecorder(Wrapper):
-    def __init__(self, spec):
+    def __init__(self, spec, mask="future_mask"):
         super().__init__(spec.adapter)
-        self.spec = spec
+        self.spec, self.mask = spec, mask
 
     def predict_action(self, request, recorder=None):
         result = self.adapter.predict_action(request, recorder)
-        self.spec.ablation.condition = "future_mask"
+        self.spec.ablation.condition = self.mask
         try:
             masked = self.adapter.predict_action(request).actions
         finally:
@@ -191,6 +192,12 @@ def evaluate(spec, policy, parser, args, name, **extra):
     return report
 
 
+def mask_condition(text):
+    if text != "normal":
+        split_share(text)  # a ValueError here is argparse's usage error
+    return text
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("step", choices=("run", "record", "inject"))
@@ -198,7 +205,9 @@ def main():
     parser.add_argument("--arm", choices=("id", "ood"), required=True)
     parser.add_argument("--checkpoint", type=Path, required=True, help="the model's released directory")
     parser.add_argument("--output-dir", type=Path, required=True)
-    parser.add_argument("--condition", choices=FUTURE_OR_PAST, default="normal", help="run: the mask, if any")
+    parser.add_argument("--condition", type=mask_condition,
+                        help="run: normal (default), future_mask or past_mask, with _<percent> to hide a share of each "
+                             "frame; record: the mask whose change is stored")
     parser.add_argument("--bank", type=Path, nargs="+", help="inject: report JSONs of the record step")
     parser.add_argument("--name", help="inject: condition folder, e.g. inject_oodbank")
     parser.add_argument("--id-states", type=int, default=5, help="initial states per original task")
@@ -212,15 +221,21 @@ def main():
         parser.error("inject needs --bank and --name")
     if args.step != "inject" and (args.bank or args.name):
         parser.error("--bank and --name only apply to inject")
-    if args.step != "run" and args.condition != "normal":
-        parser.error("--condition only applies to run")
+    if args.step == "inject" and args.condition:
+        parser.error("--condition only applies to run and record")
+    if args.step == "record" and args.condition == "normal":
+        parser.error("record needs a mask")
 
     spec = MODELS[args.model](args.checkpoint)
     if args.step == "run":
-        spec.ablation.condition = args.condition
-        evaluate(spec, spec.adapter, parser, args, args.condition)
+        condition = args.condition or "normal"
+        spec.ablation.condition = condition
+        evaluate(spec, spec.adapter, parser, args, condition, subset_seed=spec.ablation.subset_seed)
     elif args.step == "record":
-        evaluate(spec, ChangeRecorder(spec), parser, args, "record")
+        mask = args.condition or "future_mask"
+        evaluate(spec, ChangeRecorder(spec, mask), parser, args,
+                 "record" if mask == "future_mask" else f"record_{mask}", mask=mask,
+                 subset_seed=spec.ablation.subset_seed)
     else:
         pools = load_bank(args.bank)
         changes = torch.cat([pool.flatten() for pool in pools.values()])

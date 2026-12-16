@@ -12,9 +12,12 @@ Fast-WAM's IDM path has the same three latent frames, but one joint mask serves 
 action rows see all of the video, so its masks drop the keys from the action rows of that mask.
 
 Long-WAM and LingBot-VA have no trained path without the future. There ``future_mask`` hides the generated
-frames from the action tokens and ``past_mask`` hides as many tokens of the frames observed last.
+frames from the action tokens and ``past_mask`` hides as many tokens of the frames observed last. With a share,
+``future_mask_90`` and ``past_mask_90`` hide that percentage of every one of those frames: the same positions in
+each frame and under both masks, nested across percentages.
 """
 
+import re
 from dataclasses import replace
 from typing import Any
 
@@ -25,7 +28,21 @@ PARTIAL_PERCENTS = (25, 50, 75, 90, 95)
 PARTIAL_MASKS = tuple(f"{name}_{p}" for name in ("current_mask", "future1_mask") for p in PARTIAL_PERCENTS)
 MASKS = (*FULL_MASKS, *PARTIAL_MASKS)
 CONDITIONS = ("normal", *MASKS, "resample")
-FUTURE_OR_PAST = ("normal", "future_mask", "past_mask")
+
+
+def split_share(condition: str, model: str = "this model"):
+    """Mask and percentage of a Long-WAM or LingBot-VA condition: ``future_mask_90`` is ("future_mask", 90), and a
+    mask without a share hides 100%."""
+    match = re.fullmatch(r"(future_mask|past_mask)(?:_([1-9]\d?))?", condition)
+    if match is None:
+        raise ValueError(f"{model} has no {condition!r} condition")
+    return match[1], int(match[2] or 100)
+
+
+def share_positions(percent: int, frame: int, subset_seed: int = 0):
+    """Sorted positions that a share of a latent frame with ``frame`` tokens covers, nested across percentages."""
+    count = int(percent * frame / 100 + 0.5)
+    return torch.randperm(frame, generator=torch.Generator().manual_seed(subset_seed))[:count].sort().values
 
 
 def mask_columns(condition: str, frame: int, subset_seed: int = 0):
@@ -39,9 +56,7 @@ def mask_columns(condition: str, frame: int, subset_seed: int = 0):
     if condition not in PARTIAL_MASKS:
         return None
     name, _, percent = condition.rpartition("_")
-    count = int(int(percent) * frame / 100 + 0.5)
-    order = torch.randperm(frame, generator=torch.Generator().manual_seed(subset_seed))
-    return FULL_MASKS[name][0] * frame + order[:count].sort().values
+    return FULL_MASKS[name][0] * frame + share_positions(int(percent), frame, subset_seed)
 
 
 class FasterWAMFutureAblation:
@@ -129,14 +144,15 @@ class FastWAMFutureAblation:
 
 
 class LongWAMFutureAblation:
-    """Patches one Long-WAM IDM model in place; ``condition`` is one of FUTURE_OR_PAST.
+    """Patches one Long-WAM IDM model in place; ``condition`` is ``normal`` or a mask of split_share.
 
     The action rows of the joint mask lose the imagined frames, or as many of the most recent history frames.
     The video rows stay, so the history and the imagined frames are computed as in a normal call.
     """
 
-    def __init__(self, model: Any):
+    def __init__(self, model: Any, subset_seed: int = 0):
         self.model = model
+        self.subset_seed = subset_seed
         self.condition = "normal"
         self._build = model._build_mot_attention_mask
         model._build_mot_attention_mask = self.build
@@ -145,20 +161,20 @@ class LongWAMFutureAblation:
         mask = self._build(**kwargs)
         if self.condition == "normal":
             return mask
-        if self.condition not in FUTURE_OR_PAST:
-            raise ValueError(f"Long-WAM has no {self.condition!r} condition")
+        name, percent = split_share(self.condition, "Long-WAM")
         frame, video = kwargs["video_tokens_per_frame"], kwargs["video_seq_len"]
         history, future = int(self.model.num_clean_frames), int(kwargs.get("num_imagine_frames", 0))
         if not 0 < future <= history or video != (history + future) * frame:
             raise ValueError(f"Masks assume {history} history and at least one imagined latent frame, got "
                              f"{future} imagined frames and {video} video tokens at {frame} per frame")
-        first = history if self.condition == "future_mask" else history - future
-        mask[video:, first * frame:(first + future) * frame] = False
+        first = history if name == "future_mask" else history - future
+        frames = torch.arange(first, first + future)[:, None] * frame
+        mask[video:, (frames + share_positions(percent, frame, self.subset_seed)).flatten().to(mask.device)] = False
         return mask
 
 
 class LingBotVAFutureAblation:
-    """Patches one LingBot-VA runtime in place; ``condition`` is one of FUTURE_OR_PAST.
+    """Patches one LingBot-VA runtime in place; ``condition`` is ``normal`` or a mask of split_share.
 
     The action tokens attend to every valid entry of the K/V cache. A mask leaves the cache as it is and drops
     entries from what the action passes of a chunk read: the chunk's predicted video, or the video chunk observed
@@ -166,38 +182,39 @@ class LingBotVAFutureAblation:
     latent frame, so there ``future_mask`` keeps that frame and ``past_mask`` drops only it.
     """
 
-    def __init__(self, model: Any):
+    def __init__(self, model: Any, subset_seed: int = 0):
         self.model = model
+        self.subset_seed = subset_seed
         self.condition = "normal"
         self._forward = model.transformer.forward
         model.transformer.forward = self.forward
 
     def hidden(self, cache):
         """Cache slots the condition hides. Called before a pass writes its action tokens, when the predicted
-        entries are the chunk's video; slots are handed out in ascending order, so they are in token order."""
+        entries are the chunk's video; slots are handed out in ascending order, so they are in token order, one
+        latent frame after the other."""
+        name, percent = split_share(self.condition, "LingBot-VA")
         video = (cache["mask"] & cache["is_pred"]).nonzero().squeeze(-1)
         chunk_id = cache["id"][video].unique()
         if not video.numel() or video.numel() % self.model.config.frame_chunk_size or chunk_id.numel() != 1:
             raise RuntimeError("The cache does not hold one predicted video chunk")
         frame = video.numel() // self.model.config.frame_chunk_size
-        first_chunk = self.model.frame_st_id == 0
-        if self.condition == "future_mask":
-            return video[frame:] if first_chunk else video
-        if first_chunk:
-            return video[:frame]
-        # Entries are written as observed video, executed actions, predicted video, so ids step by two.
-        observed = (cache["mask"] & ~cache["is_pred"] & (cache["id"] == chunk_id - 2)).nonzero().squeeze(-1)
-        if observed.numel() != video.numel():
-            raise RuntimeError("The cache does not hold the video chunk observed last")
-        return observed
+        if self.model.frame_st_id == 0:
+            hidden = video[frame:] if name == "future_mask" else video[:frame]
+        elif name == "future_mask":
+            hidden = video
+        else:
+            # Entries are written as observed video, executed actions, predicted video, so ids step by two.
+            hidden = (cache["mask"] & ~cache["is_pred"] & (cache["id"] == chunk_id - 2)).nonzero().squeeze(-1)
+            if hidden.numel() != video.numel():
+                raise RuntimeError("The cache does not hold the video chunk observed last")
+        return hidden.view(-1, frame)[:, share_positions(percent, frame, self.subset_seed).to(hidden.device)].flatten()
 
     def forward(self, input_dict, update_cache=0, cache_name="pos", action_mode=False, **kwargs):
         kwargs.update(update_cache=update_cache, cache_name=cache_name, action_mode=action_mode)
         # update_cache 2 writes the executed actions after a chunk; only a chunk's own action passes are masked.
         if self.condition == "normal" or not action_mode or update_cache == 2:
             return self._forward(input_dict, **kwargs)
-        if self.condition not in FUTURE_OR_PAST:
-            raise ValueError(f"LingBot-VA has no {self.condition!r} condition")
         patched = []
         for attention in self.model._cache_attentions():
             cache, attend = attention.attn_caches[cache_name], attention.attn_op

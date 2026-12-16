@@ -9,7 +9,7 @@ import torch
 
 from wam_interp.interventions.future_conditioning import (
     PARTIAL_PERCENTS, FastWAMFutureAblation, FasterWAMFutureAblation, FutureAblationPolicy, LingBotVAFutureAblation,
-    LongWAMFutureAblation, mask_columns,
+    LongWAMFutureAblation, mask_columns, share_positions, split_share,
 )
 from wam_interp.types import InferenceResult
 
@@ -187,12 +187,12 @@ class TinyLongWAM:
         return torch.ones(total, total, dtype=torch.bool, device=device)
 
 
-def longwam_mask(condition, imagined=2, frames=6):
+def longwam_mask(condition, imagined=2, frames=6, tokens=2):
     model = TinyLongWAM()
     ablation = LongWAMFutureAblation(model)
     ablation.condition = condition
-    return model._build_mot_attention_mask(video_seq_len=2 * frames, action_seq_len=ACTION_LEN,
-                                           video_tokens_per_frame=2, device=torch.device("cpu"),
+    return model._build_mot_attention_mask(video_seq_len=tokens * frames, action_seq_len=ACTION_LEN,
+                                           video_tokens_per_frame=tokens, device=torch.device("cpu"),
                                            num_imagine_frames=imagined)
 
 
@@ -202,6 +202,27 @@ def test_longwam_masks_drop_frames_only_from_action_rows(condition, columns):
     kept = [c for c in range(12 + ACTION_LEN) if not columns[0] <= c < columns[1]]
     assert not mask[12:, columns[0]:columns[1]].any()
     assert mask[12:, kept].all() and mask[:12].all()
+
+
+def test_shares_are_parsed_nested_and_complete():
+    assert split_share("future_mask") == ("future_mask", 100) and split_share("past_mask_90") == ("past_mask", 90)
+    for condition in ("future_mask_0", "future_mask_100", "past_mask_x", "current_mask_90", "normal"):
+        with pytest.raises(ValueError, match="condition"):
+            split_share(condition)
+    for frame in (98, 32):
+        shares = [share_positions(percent, frame).tolist() for percent in range(1, 101)]
+        assert all(set(a) <= set(b) for a, b in zip(shares, shares[1:]))
+        assert len(shares[89]) == int(0.9 * frame + 0.5) and shares[-1] == list(range(frame))
+
+
+@pytest.mark.parametrize("name, first", [("future_mask", 4), ("past_mask", 2)])
+def test_longwam_share_hides_the_same_positions_of_each_frame_from_action_rows_only(name, first):
+    tokens = 98
+    mask, video = longwam_mask(f"{name}_90", tokens=tokens), 6 * tokens
+    positions = share_positions(90, tokens).tolist()
+    hidden = [frame * tokens + p for frame in (first, first + 1) for p in positions]
+    assert (~mask[video:]).sum() == ACTION_LEN * len(hidden) == ACTION_LEN * 2 * 88
+    assert not mask[video:, hidden].any() and mask[:video].all()
 
 
 def test_longwam_normal_leaves_the_mask_alone_and_other_shapes_are_rejected():
@@ -292,6 +313,24 @@ def test_lingbot_masks_hide_one_video_chunk_from_the_action_passes(observed, con
     assert set(everything) <= set(model.attentions[0].read[-1])
     model.transformer.forward({}, update_cache=2, action_mode=True)
     assert set(everything) <= set(model.attentions[0].read[-1])
+
+
+@pytest.mark.parametrize("observed, name, first", [(2, "future_mask", 0), (2, "past_mask", 0), (0, "future_mask", 1),
+                                                   (0, "past_mask", 0)])
+def test_lingbot_share_hides_the_same_position_of_each_frame(observed, name, first):
+    model = TinyLingBotVA(observed)
+    ablation = LingBotVAFutureAblation(model)
+    chunk = model.slots(2 if observed and name == "past_mask" else 4 if observed else 0)
+    frames = range(first, CHUNK if observed or name == "future_mask" else 1)
+    position, = share_positions(50, FRAME).tolist()
+    hidden = {chunk[frame * FRAME + position] for frame in frames}
+    valid = set(model.attentions[0].attn_caches["pos"]["mask"].nonzero().squeeze(-1).tolist())
+
+    ablation.condition = f"{name}_50"
+    model.transformer.forward({}, update_cache=0, action_mode=True)
+    for attention in model.attentions:
+        read = set(attention.read[-1])
+        assert valid - read == hidden and len(read - valid) == CHUNK
 
 
 def test_lingbot_last_action_pass_is_masked_and_normal_reads_everything():

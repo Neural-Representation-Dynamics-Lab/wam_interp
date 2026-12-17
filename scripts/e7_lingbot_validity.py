@@ -62,13 +62,17 @@ def tensors(frames):
 
 
 def encode(model, frames):
-    """Latents of the frames as the next ones after the observed history. The streaming encoder stays where it
-    was."""
+    """Latents of the uint8 frames as the next ones after the observed history."""
+    return encode_prepared(model, tensors(frames))
+
+
+def encode_prepared(model, frames):
+    """encode for frames prepared as the observations are. The streaming encoder stays where it was."""
     vae = model.streaming_vae
     state = list(vae.feat_cache)
     try:
         with torch.no_grad():
-            return model.encode_frames(tensors(frames))
+            return model.encode_frames(frames)
     finally:
         vae.feat_cache = state
 

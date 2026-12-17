@@ -5,7 +5,9 @@ and be rebuilt at every call: with the object on the table it moves above it, de
 the object in the gripper it carries it over its goal region, lowers it and lets go. Narrow objects are grasped
 from above across their body, objects wider than the gripper (the mugs) by the rim, beside the handle, where
 Fast-WAM takes them, and the moka pots by the root of the handle, as Fast-WAM does. In the moka pot tasks the
-script is for the pot Fast-WAM fails on, from when it has done what it does first (AFTER).
+script is for the pot Fast-WAM fails on, from when it has done what it does first (AFTER). With --rim-grasp
+opposite the mugs are taken as in the first arm B runs: on the side away from the handle, 1.8 cm deep, the hand
+coming down beside the rim and sliding in when something is in its way.
 
 Run alone it checks the script from evaluation starts, without a model: the reset and warm-up of the runner,
 then the script for the task's object (correct) and for an object the task does not use (wrong), rebuilt every
@@ -40,6 +42,8 @@ PAD_DEPTH = 0.03  # grip site below the object's top in a body grasp
 # A rim grasp goes where Fast-WAM grasps the white mug by its wall (101 of its 150 successful grasps, most others
 # take the handle): a median 36 degrees counterclockwise from the handle seen from above, 3.1 cm below the top.
 RIM_FROM_HANDLE, RIM_DEPTH = np.radians(36.0), 0.031
+OPPOSITE_DEPTH = 0.018  # of the rim grasp away from the handle
+RIM_GRASPS = ("beside", "opposite")
 # Fast-WAM grasps the moka pot at the root of its handle (a pad on the handle in 90 of its 124 grasps in successful
 # rollouts of tasks 2 and 8): the grip site a median 4.6 cm toward the handle and 4.2 cm above the pot's centre,
 # in the pot's frame, the fingers closing across the handle.
@@ -106,8 +110,10 @@ def horizontal(vector):
 
 
 class PickPlace:
-    def __init__(self, env, goal):
-        self.env, self.goal, self.obj = env.env, tuple(goal), goal[1]
+    def __init__(self, env, goal, rim_grasp="beside"):
+        if rim_grasp not in RIM_GRASPS:
+            raise ValueError(f"Unknown rim grasp {rim_grasp!r}")
+        self.env, self.goal, self.obj, self.rim_grasp = env.env, tuple(goal), goal[1], rim_grasp
         self.model, self.data = self.env.sim.model._model, self.env.sim.data._data
         self.robot = self.env.robots[0]
         self.roots = {self.env.obj_body_id[name]: name for name in self.env.objects_dict}
@@ -253,7 +259,8 @@ class PickPlace:
 
     def grasp(self, frame):
         """Where the grip site goes to grasp the object, the direction the fingers close along (None: any), and
-        whether the hand may come down beside it and slide in, which a rim or handle grasp may not."""
+        whether the hand may come down beside it and slide in, which a rim grasp beside the handle or a handle
+        grasp may not."""
         position, matrix = self.pose(self.obj)
         handle = HANDLE_GRIP.get(self.obj.rsplit("_", 1)[0])
         if handle is not None:
@@ -278,21 +285,26 @@ class PickPlace:
     def rim(self, position, matrix, top, frame):
         """A point on the wall of an upright cup, RIM_FROM_HANDLE from the handle, with the fingers closing across
         the wall. The wall is the geoms that reach the top, the handle those outside it; without a handle the
-        fingers close across the wall along their current direction."""
+        fingers close across the wall along their current direction. The opposite grasp closes along that direction
+        too, on the side away from the handle."""
         centres = np.array([(self.data.geom_xpos[geom] - position) @ matrix for geom in self.geoms[self.obj]])
         tops = np.array([self.box(geom)[:, 2].max() for geom in self.geoms[self.obj]])
         wall = tops > top - 0.004
         axis = centres[wall, :2].mean(0)
         radius = np.linalg.norm(centres[wall, :2] - axis, axis=1).mean()
         outside = np.linalg.norm(centres[:, :2] - axis, axis=1) > radius + 0.008
+        opposite = self.rim_grasp == "opposite"
+        side = horizontal(frame[:, 0])
         if outside.any():
-            handle = horizontal(matrix @ np.r_[centres[outside, :2].mean(0) - axis, 0.0])
-            cos, sin = np.cos(RIM_FROM_HANDLE), np.sin(RIM_FROM_HANDLE)
-            side = np.array([cos * handle[0] - sin * handle[1], sin * handle[0] + cos * handle[1], 0.0])
-        else:
-            side = horizontal(frame[:, 0])
+            handle = matrix @ np.r_[centres[outside, :2].mean(0) - axis, 0.0]
+            if opposite:
+                side = -side if side @ handle > 0 else side
+            else:
+                handle = horizontal(handle)
+                cos, sin = np.cos(RIM_FROM_HANDLE), np.sin(RIM_FROM_HANDLE)
+                side = np.array([cos * handle[0] - sin * handle[1], sin * handle[0] + cos * handle[1], 0.0])
         point = position + matrix @ np.r_[axis, 0.0] + radius * side
-        return np.r_[point[:2], top - RIM_DEPTH], side, False
+        return np.r_[point[:2], top - (OPPOSITE_DEPTH if opposite else RIM_DEPTH)], side, opposite
 
     def region(self):
         """Where the object's body has to be, and the top of what it is put in or on. On the stove with the other
@@ -336,7 +348,7 @@ def first_after(env, states, after):
     raise ValueError(f"{' '.join(after)} never holds in this rollout")
 
 
-def check(env, goal, replan_steps, max_steps):
+def check(env, goal, replan_steps, max_steps, rim_grasp="beside"):
     """Run the script alone from the current state. Returns the record and the actions and states of the run."""
     inner = env.env
     start = {name: inner.sim.data.body_xpos[body].copy() for name, body in inner.obj_body_id.items()
@@ -344,7 +356,7 @@ def check(env, goal, replan_steps, max_steps):
     actions, states, placed_at, script = [], [env.get_sim_state()], None, None
     for step in range(max_steps):
         if step % replan_steps == 0:
-            script = PickPlace(env, goal)
+            script = PickPlace(env, goal, rim_grasp)
         if placed_at is None and script.placed():
             placed_at = step
         if placed_at is not None and step >= placed_at + 20:
@@ -367,9 +379,12 @@ def main():
     parser.add_argument("--task-ids", type=int, nargs="+", required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--replan-steps", type=int, default=e7.PROTOCOL["replan_steps"])
+    parser.add_argument("--wait-steps", type=int, default=e7.PROTOCOL["num_steps_wait"],
+                        help="warm-up steps of the model the script is for")
     parser.add_argument("--max-steps", type=int, default=400)
+    parser.add_argument("--rim-grasp", choices=RIM_GRASPS, default="beside")
     parser.add_argument("--rollouts", type=Path,
-                        help="Fast-WAM's rollouts of these seeds (seed<seed>_<variant>_0.npz), for the moka pot tasks")
+                        help="a model's rollouts of these seeds (seed<seed>_<variant>_0.npz), for the moka pot tasks")
     args = parser.parse_args()
     runs = args.output_dir / "runs"
     runs.mkdir(parents=True, exist_ok=True)
@@ -386,7 +401,7 @@ def main():
             env.seed(seed)
             env.reset()
             env.set_init_state(initial_states_for_variant(suite, variant)[0])
-            for _ in range(e7.PROTOCOL["num_steps_wait"]):
+            for _ in range(args.wait_steps):
                 env.step(LIBERO_DUMMY_ACTION)
             start = None
             if after is not None:
@@ -394,11 +409,11 @@ def main():
                 start = first_after(env, policy, after)
                 env.set_init_state(policy[start])
             record, actions, states = check(env, scripted_goal(env, task.name, arm == "wrong"),
-                                            args.replan_steps, args.max_steps)
+                                            args.replan_steps, args.max_steps, args.rim_grasp)
             env.close()
             np.savez_compressed(runs / f"seed{args.seed}_{variant}_{arm}.npz", actions=actions, states=states)
             records.append({"variant": variant, "seed": args.seed, "arm": arm, "task": task.name,
-                            "start_step": start, **record})
+                            "rim_grasp": args.rim_grasp, "start_step": start, **record})
             print(f"{variant} {arm} placed_at {record['placed_at']} passed {record['passed']}", flush=True)
     (args.output_dir / f"check_seed{args.seed}.json").write_text(json.dumps(records, indent=1))
     passed = sum(record["passed"] for record in records)

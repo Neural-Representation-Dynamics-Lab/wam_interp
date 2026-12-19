@@ -447,6 +447,16 @@ def full_decode(vae, latents):
     return ((video.float() + 1) * 127.5).round().byte().permute(1, 2, 3, 0).flip(1).numpy()
 
 
+@pytest.mark.parametrize("stop", [28, 29, 30, 31, 32, 43])
+def test_separate_terminal_control(tmp_path, monkeypatch, stop):
+    cap, before, _ = run(tmp_path, monkeypatch, {"late_at": stop + WARM})
+    path = tmp_path / "terminal_rt" / "ep.jpg"
+    info = script.terminal_control(cap, path)
+    assert info == {"step": stop, "post_episode_frames": stop - 28, "repeated_final_frames": (-stop) % 4}
+    assert abs(cc.unjpg(path.read_bytes()).mean() - stop * 3) <= 2
+    assert all(same(a, before[key]) for key, a in cap.arrays().items())
+
+
 def test_the_final_chunk_keeps_its_imagined_frames(tmp_path, monkeypatch):
     """The chunk cut off by the episode's end (where a success ends it) is not a saved chunk, but its imagined frames
     are kept with their steps, past T - 1."""

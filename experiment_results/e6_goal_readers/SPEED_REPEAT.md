@@ -1,0 +1,9 @@
+# Throughput on the same GPU at a different time
+
+On 19 December 2026 we saw a chance to repeat the [deployment timing](SPEED.md) with less contention. Other workloads used the same A100 during the original comparison. The old timing is already known. This is a same-machine robustness check. No speed target determines which runs to show.
+
+Use the identical timing program (SHA-256 `ea2ec8baa9032be1a0c3ee903591efb16350c555a42ee55029b5a49fcfc82a4a`) with a separate output directory. Keep the three trained networks, pretrained models, prompts, picture order, environment, host threads, warm-up and cyclic within-batch ordering. For each model evaluate the same three complete passes of 380 questions at batch size 12 and the same three passes of the first 120 at batch size one. Include the partial batch in the former. Compare all repeated answers with their original calls.
+
+For each paired pass, divide the sum of synchronized wall times for the language model using four images by that for the ordinary three-network reader. Report the median of three ratios, every individual ratio, elapsed time per question and warm-up totals. Keep the single-image language baseline, CUDA graph comparison and 1-question results visible. Report setup separately and check whether the graph changed any ordinary answer. A 100-fold comparison is descriptive of the particular implementation and batch only. It says nothing about label accuracy or other hardware.
+
+Sample competing GPU processes approximately every five seconds. Report checks and the maximum count. Retain the run even if another workload appears. A zero count only covers sampled instants. Exclude no passes on speed. An interrupted measurement can restart from the beginning with a separate log. There is no randomized load intervention. We cannot attribute a change to contention alone.

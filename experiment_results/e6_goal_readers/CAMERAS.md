@@ -37,3 +37,36 @@ Only the new physical starts test generalization. The main comparison in this ad
 For a separate diagnostic, swap the two final photographs of just one camera on successes and keep each other input fixed. Check whether the score order or the negative-then-positive pattern survives. The mixed views have no joint physical label. With equal logit weighting, the two mixed orderings have opposite signs unless the original score changes tie. This diagnostic measures dependence on input views in the reader. It tells us nothing about how the action policy uses vision.
 
 Local design digest `8dc46c35a5764207c2d855e75952ff13559ac0a8f59379366e4aac73919e4a32`. Development selection digest `6108b8487009cb889edb4b92f1bcd75e72ef25f932a10266758f3ee7ffb37f4a`. Both were fixed before the additional physical starts. The offline check recomputes the second digest from the embedded selection and reconstructs the checkpoint choice from the development counts. Neither digest is an independent timestamp.
+
+## The combined reader traded four additional correct pairs for one more episode with an earlier alarm
+
+All 200 episodes have both views, with 168 successful attempts and 32 timeouts. We used the same selected checkpoint, cuts and camera conventions throughout. Adding the wrist view lowered the penalty from **114 to 110**. It also increased episodes with an earlier alarm from 18 to 19. That missed one of the conditions for confirming the benefit. On its own, the wrist reader got 36 of 168 success pairs right.
+
+Ordered means a higher score at T than at T−1. Exact requires a negative at T−1 and a positive at T. Clean further requires no earlier positive at any checked replan. An episode can count in both the earlier-alarm and incorrect-timeout columns. The seed rows each use just one network per view, the same total number of networks as the two-seed front reference.
+
+| Method | Ordered /168 | Exact /168 | Earlier alarm /200 | Incorrect timeout /32 | Penalty | Clean /168 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Front only | 162 | 74 | 18 | 2 | 114 | 73 |
+| Wrist only | 139 | 36 | 20 | 0 | 152 | 33 |
+| Both | 161 | 78 | 19 | 1 | 110 | 76 |
+| Both, first seed only | 161 | 81 | 23 | 1 | 111 | 79 |
+| Both, second seed only | 161 | 80 | 21 | 1 | 110 | 76 |
+| v01 with shift | 157 | 64 | 12 | 1 | 117 | 63 |
+| v23 with shift | 163 | 55 | 6 | 0 | 119 | 55 |
+| v01 original | 157 | 64 | 12 | 1 | 117 | 63 |
+| v23 original | 163 | 60 | 7 | 0 | 115 | 60 |
+
+Differences below subtract the front reference from the combined result. The first three rows are percentage points. Lower is preferable except for the exact-pair row. Every interval for the aggregate penalty includes zero.
+
+| Change with both cameras | Difference | Starts, 95% | Tasks, 95% |
+| --- | ---: | ---: | ---: |
+| Exact pair | +2.38 | [-2.53, 7.23] | [-4.29, 10.69] |
+| Earlier alarm | +0.50 | [-2.50, 3.50] | [-1.50, 2.50] |
+| Incorrect timeout | -3.12 | [-6.25, 0.00] | [-8.57, 0.00] |
+| Penalty per 100 episodes | -2.00 | [-6.00, 2.00] | [-9.50, 4.00] |
+
+### Which view drove the decision?
+
+Exchanging just the two front photographs left **2 of 78** previously correct pairs correct. In total it yielded three no-to-yes pairs and 21 correct score orderings out of 168. Exchanging just the two wrist photographs preserved **56 of 78** previously correct pairs. It yielded 57 no-to-yes pairs and 146 correct score orderings. One mixed pair tied. These deliberately inconsistent histories indicate a stronger dependence on the front image in this particular reader.
+
+[Unrounded results and development selection](numbers/cameras.json) · [Checks](verify_cameras.py) · [Resampling](resample_change.py) · [Whole-task comparison](HELD.md)

@@ -81,3 +81,8 @@ it was, so its paths and those in check_repeat.py name the working folders: expl
 folder, e7_firstframe is ../fastwam_e7_first_frame, and the normal runs of explore/e7_fastwam are
 ../fastwam_e7_normal (ID, seed 42) and ../fastwam_e7_seeds (OOD, seeds 42 to 46). analyze_firstframe_id.py reads
 those folders and reproduces summary.json. The code is scripts/e7_fastwam_normal.py at 2f3855f (#35).
+
+Added after the fact: srule_results.md, with srule_summary.json and analyze_srule.py, compares the OOD variants
+that hold up across seeds with ID on these episodes (no episode was run). mask_check/ holds the open-loop check
+that first_frame is the IDM path with both future frames masked from the action tokens, on the first state of five
+ID tasks: check_open_loop.py as it ran from the working tree of 1877de3 (#48) before the commit, and its output.

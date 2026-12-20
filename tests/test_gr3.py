@@ -88,6 +88,8 @@ def test_calibration_band_and_timing(tmp_path):
     assert t["n"] == 2 and t["reader"]["within_1"] == 1.0
     t = calib.timing(rs, ex, ex["y"] | ex["h"])
     assert t["reader"]["median"] == 5
+    t = calib.timing(rs, ex, np.zeros_like(ex["y"]))  # never Yes: a miss, even when the rise is the last step
+    assert t["reader"]["within_5"] == 0.0
 
 
 def test_question_thresholds_cross_fit():

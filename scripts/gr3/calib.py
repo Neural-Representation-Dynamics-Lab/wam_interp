@@ -50,7 +50,8 @@ def report(m, y, fold):
 
 
 def timing(rs, ex, yes):
-    """Per (rollout, unit) whose label rises once: |first Yes step - true rise step| vs a center-frame guess."""
+    """Per (rollout, unit) whose label rises once: |first Yes step - true rise step| vs a center-frame guess. A reader
+    that never says Yes has infinite error."""
     err, base = [], []
     for k in np.unique(ex["r"]):
         r = rs[k]
@@ -62,7 +63,7 @@ def timing(rs, ex, yes):
             idx = idx[np.argsort(ex["i"][idx])]
             st = r.steps[ex["i"][idx]]
             hit = np.flatnonzero(yes[idx])
-            err.append(abs((st[hit[0]] if len(hit) else st[-1] + 1) - rise[0]))
+            err.append(abs(st[hit[0]] - rise[0]) if len(hit) else np.inf)
             base.append(abs(st[len(st) // 2] - rise[0]))
     err, base = np.array(err), np.array(base)
     out = {"n": len(err)}

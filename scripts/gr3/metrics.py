@@ -22,14 +22,13 @@ def transition(rs, pairs, yes):
     rows = [{"rollout": rs[k].name, "task": rs[k].task, "policy": rs[k].policy,
              "at": bool(yes(k, i1).all()), "before": bool(yes(k, i0).all())} for k, i1, i0 in pairs]
     n = len(rows)
-    both = sum(r["at"] and not r["before"] for r in rows)
     at = sum(r["at"] for r in rows)
     early = sum(r["before"] for r in rows)
     matrix = [[0] * 3 for _ in range(3)]  # rows before, columns at success; order unknown, no, yes
     for r in rows:
         matrix[1 + r["before"]][1 + r["at"]] += 1
-    e6 = complete_pairs(matrix)  # correct_both == both; reversed, both_yes (premature), both_no
-    return {"n": n, "both_correct": both, "complete_at_success": at, "complete_one_before": early,
+    e6 = complete_pairs(matrix)  # correct_both, reversed, both_yes (premature), both_no (late)
+    return {"n": n, "both_correct": e6["correct_both"], "complete_at_success": at, "complete_one_before": early,
             "adjacent_ba": (at / n + (n - early) / n) / 2 if n else None, "e6": e6, "rows": rows}
 
 

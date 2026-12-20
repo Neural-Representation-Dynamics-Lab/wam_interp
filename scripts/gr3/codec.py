@@ -2,7 +2,7 @@
 Fast-WAM and LingBot-VA; Fast-WAM encodes its current image this way) and decoded. --check compares our round trip of
 CORR2 executed frames with the rt frames the capture saved.
 
-    python scripts/gr3/codec.py --out RT_DIR --states 0 1 2 FRAMES_DIR       # training starts only
+    python scripts/gr3/codec.py --out RT_DIR FRAMES_DIR --states 0 1 2       # training starts only
     python scripts/gr3/codec.py --check EP_DIR
 """
 import argparse

@@ -103,6 +103,8 @@ def main():
     ap.add_argument("--corr2", nargs="+", default=[])
     ap.add_argument("--limit", type=int, help="smoke test: first N rollouts of each split")
     a = ap.parse_args()
+    if a.bs % 4:
+        ap.error("--bs must be a multiple of 4 (half positives, a quarter each of hard and easy negatives)")
     a.out.mkdir(parents=True, exist_ok=True)
     rng, dev = np.random.default_rng(a.seed), "cuda"
     torch.manual_seed(a.seed)

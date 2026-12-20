@@ -93,8 +93,9 @@ def examples(rs):
 
 
 def transitions(rs):
-    """Successful rollouts: (rollout index, frame index of the first step with every question true, of the step before).
-    A few saved rollouts run on after that step; the first success is the transition either way."""
+    """Successful rollouts (goal holds at the last step): (rollout index, frame index of the first step with every
+    question true, of the step before). A few saved rollouts run on after that step; the first success is the
+    transition either way. A rollout that reaches the goal and then loses it is not a success here."""
     out = []
     for k, r in enumerate(rs):
         if not r.success:

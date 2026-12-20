@@ -48,8 +48,9 @@ def sample_generated(rows, n, scores, rng):
     strata = {"changed": changed}
     if scores is not None:
         m = np.load(scores, allow_pickle=True)["corr2_imag"]
-        if len(m) != len(rows):
-            raise ValueError(f"{len(m)} scored CORR2 frames, {len(rows)} in the pool")
+        z = np.load(scores, allow_pickle=True)
+        if len(m) != len(rows) or [(Path(r[0]).stem, r[3]) for r in rows] != list(zip(z["corr2_ep"], z["corr2_q"])):
+            raise ValueError("scored CORR2 frames do not match the pool (episode, question) order")
         strata["reader_disagrees"] = [i for i, r in enumerate(rows) if (m[i] > 0) != r[4]]
     strata["random"] = list(range(len(rows)))
     per, taken = n // len(strata), set()

@@ -1,6 +1,6 @@
 # E6 · Goal reader v3: can a fine-tuned image reader find the success step?
 
-E6 ([#53](https://github.com/Neural-Representation-Dynamics-Lab/wam_interp/pull/53)) found that a locked image reader ranked the first successful frame above its predecessor almost every time, yet read both sides of the success step correctly on only 67/168 new successes. This study trains a small open reader on simulator labels and asks the same question with the same metric.
+E6 ([#53](https://github.com/Neural-Representation-Dynamics-Lab/wam_interp/pull/53)) found that a locked image reader scored the first successful frame above its predecessor on 487 of 506 successful episodes, yet read both sides of the success step correctly on only 217/506 (E6 `RESULTS.md`, "All" row). The 67/168 in E6's README is a different figure: the direct RGB rule on 168 newer successes. This study trains a small open reader on simulator labels and asks the same question with the same metric.
 
 **Training lifts the reader from 9 to 104 of 416 held-out successes read correctly on both sides of the success step. The most common remaining error is reading the success frame as not complete.**
 
@@ -34,7 +34,7 @@ Each row is one seed (0 unless marked) on the 416 successful held-out rollouts. 
 ## Limits
 
 - One seed per reader, except hardq (two seeds). Both-sides counts and frame BA agree across the two seeds (104 and 99; 0.863 and 0.857). The late/premature split does not: seed 1 reads Yes more often, so 90 fewer late reads become 101 more premature ones.
-- Our 416 successes and E6's 168 come from different policies and starts. The two "both sides" counts are the same metric but not the same test.
+- Our 416 successes and E6's 506 (and 168) come from different policies and starts. The two "both sides" counts are the same metric but not the same test.
 - Simulator labels only. No human labeled these frames, and a blinded labeling page (`scripts/gr3/label_page.py`) has not been used yet.
 - Images, weights and per-frame scores stay outside this release. `numbers/round2.json` holds the aggregates.
 

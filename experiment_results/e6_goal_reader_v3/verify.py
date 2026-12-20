@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-ROWS = ("zero", "base", "hard", "hardq", "hard_codec", "latent")
+ROWS = ("zero", "base", "hard", "hardq", "hardq_s1", "hard_codec", "latent")
 
 
 def main():

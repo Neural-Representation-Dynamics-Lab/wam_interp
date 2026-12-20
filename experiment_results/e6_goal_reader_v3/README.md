@@ -10,10 +10,11 @@ E6 ([#53](https://github.com/Neural-Representation-Dynamics-Lab/wam_interp/pull/
 | base (random negatives) | 89 | 246 | 71 | 10 | 0.880 | 0.854 / 0.848 |
 | hard (negatives 1-5 steps before a change) | 90 | 287 | 36 | 3 | 0.890 | 0.864 / 0.844 |
 | hardq (hard, each batch from one question) | 104 | 168 | 126 | 18 | 0.863 | 0.861 / 0.845 |
+| hardq, seed 1 | 99 | 78 | 227 | 12 | 0.857 | 0.813 / 0.798 |
 | hard + codec round trip | 77 | 268 | 62 | 9 | 0.891 | 0.861 / 0.840 |
 | latent probe (VAE latents) | 158 | 191 | 57 | 10 | 0.857 | 0.606 / 0.618 |
 
-Each row is one seed on the 416 successful held-out rollouts. The four count columns are E6's paired counts (`measurement.complete_pairs`) at the first step where every goal requirement holds and the step before. They sum to 416. Frame BA is balanced accuracy over every rendered frame and question. The CORR2 columns score 27,952 frame-question pairs from CORR2 episodes against executed simulator truth. We call the generated stream "imag" in the code.
+Each row is one seed (0 unless marked) on the 416 successful held-out rollouts. The four count columns are E6's paired counts (`measurement.complete_pairs`) at the first step where every goal requirement holds and the step before. They sum to 416. Frame BA is balanced accuracy over every rendered frame and question. The CORR2 columns score 27,952 frame-question pairs from CORR2 episodes against executed simulator truth. We call the generated stream "imag" in the code.
 
 ## Setup
 
@@ -32,7 +33,7 @@ Each row is one seed on the 416 successful held-out rollouts. The four count col
 
 ## Limits
 
-- One seed per reader. A second seed of hardq is running.
+- One seed per reader, except hardq (two seeds). Both-sides counts and frame BA agree across the two seeds (104 and 99; 0.863 and 0.857). The late/premature split does not: seed 1 reads Yes more often, so 90 fewer late reads become 101 more premature ones.
 - Our 416 successes and E6's 168 come from different policies and starts. The two "both sides" counts are the same metric but not the same test.
 - Simulator labels only. No human labeled these frames, and a blinded labeling page (`scripts/gr3/label_page.py`) has not been used yet.
 - Images, weights and per-frame scores stay outside this release. `numbers/round2.json` holds the aggregates.

@@ -11,6 +11,7 @@ E6 ([#53](https://github.com/Neural-Representation-Dynamics-Lab/wam_interp/pull/
 | hard (negatives 1-5 steps before a change) | 90 | 287 | 36 | 3 | 0.890 | 0.864 / 0.844 |
 | hardq (hard, each batch from one question) | 104 | 168 | 126 | 18 | 0.863 | 0.861 / 0.845 |
 | hardq, seed 1 | 99 | 78 | 227 | 12 | 0.857 | 0.813 / 0.798 |
+| hardq, previous + current frame | 100 | 78 | 215 | 23 | 0.858 | 0.866 / 0.838 |
 | hard + codec round trip | 77 | 268 | 62 | 9 | 0.891 | 0.861 / 0.840 |
 | latent probe (VAE latents) | 158 | 191 | 57 | 10 | 0.857 | 0.606 / 0.618 |
 
@@ -20,7 +21,7 @@ Each row is one seed (0 unless marked) on the 416 successful held-out rollouts. 
 
 - **Frames.** We re-rendered saved closed-loop LIBERO-10 rollouts of Fast-WAM (IDM) and LingBot-VA from their simulator states. Frames are dense around every goal-requirement change (5 steps before to 1 after) and every 60 steps elsewhere. Labels come from the task's own BDDL predicates at every step. There are 1,367 rollouts. Initial states 0-2 train the reader (825 rollouts). States 3-4 are held out (542 rollouts, 416 successes, 380 Fast-WAM and 36 LingBot-VA).
 - **Reader.** Qwen3-VL-2B-Instruct answers each goal question with Yes or No. The score is logit(Yes) − logit(No). Questions are the CORR2 goal questions (`scripts/corr2/vlm.py`). Fine-tuning follows AutoEval's success-detector recipe ([zhouzypaul/auto_eval](https://github.com/zhouzypaul/auto_eval)): LoRA rank 8 on all language projections, lr 2e-5, effective batch 16, 1,500 steps, colour jitter and a 240/256 crop. One run takes about 30 minutes on one H100.
-- **Variants.** The codec arm swaps half the training frames for their Wan2.2 VAE round trip. That VAE is the one Fast-WAM and LingBot-VA use. The latent probe is a logistic probe per question on pooled VAE latents, in the style of DiWA. One-switch decoding (`scripts/gr3/temporal.py`) forces each question to change at most once per rollout.
+- **Variants.** The codec arm swaps half the training frames for their Wan2.2 VAE round trip. That VAE is the one Fast-WAM and LingBot-VA use. The latent probe is a logistic probe per question on pooled VAE latents, in the style of DiWA. One-switch decoding (`scripts/gr3/temporal.py`) forces each question to change at most once per rollout. The two-frame arm (`run.py --pair`) shows the reader the previous rendered frame and the current one.
 
 ## What we learned
 
@@ -30,6 +31,7 @@ Each row is one seed (0 unless marked) on the 416 successful held-out rollouts. 
 4. **The latent probe is best in simulation but does not transfer.** It reads 158/416 transitions correctly, but it reaches only 0.606 BA on executed CORR2 frames. That rules it out for labeling generated video.
 5. **Per-question thresholds made every arm worse.** For each question we fit the cut-off that maximised BA on one held-out start and applied it to the other. hardq fell to 87/416 and BA 0.847. Premature reads rose on every arm (hardq 126 → 233).
 6. **One-switch decoding adds a few transitions.** hardq gained 104 → 112, hard 90 → 95 and base 89 → 93. hard + codec stayed at 77, and the latent probe fell from 158 to 149.
+7. **The previous frame did not help.** The two-frame hardq reader reads 100/416 transitions correctly with frame BA 0.858, inside the range of the two single-frame seeds (99-104, 0.857-0.863). Its shift from late to premature reads matches what seed 1 did alone.
 
 ## Limits
 

@@ -66,6 +66,16 @@ CoTracker's error on the forecast was 1.411 pixels when we treated its own track
 
 Requiring at most two pixels of tracking error on **both real frames** retained 10,845 of 15,832 windows (68.5%). All 600 episodes were still represented. The gain over lookup went from −0.0003 to +0.9724 pixels. Forecast error fell by 0.9631 pixels on the retained windows while lookup error rose by 0.0097. The filter changed the gain by +0.9727 [0.9261, 1.0198] for CoTracker and −0.0135 [−0.0434, 0.0159] for the dedicated hand reader. The filter selects on an outcome of tracking the real execution that is unavailable when the robot issues a plan.
 
+**What happened on the excluded windows?** We went back to the same five-policy records and scored those windows separately. On them, CoTracker missed the projected hand by 3.850 px on average, while the lookup missed by 2.202 px. The dedicated reader still beat lookup by 1.213 px. The reversal depends on how we read the forecast. A poor CoTracker match alone cannot tell us whether the forecast was wrong.
+
+| Windows | Count | Episodes represented | Lookup error (px) | CoTracker error (px) | CoTracker gain (px) | Hand reader error (px) | Hand reader gain (px) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| All eligible | 15,832 | 600 | 2.2508 | 2.2512 | −0.0003 | 1.0399 | +1.2109 |
+| Retained | 10,845 | 600 | 2.2605 | 1.2881 | +0.9724 | 1.0631 | +1.1974 |
+| Excluded | 4,987 | 596 | 2.2019 | 3.8496 | −1.6477 | 0.9887 | +1.2132 |
+
+Gain equals lookup error minus forecast error before rounding. This descriptive follow-up averages the two offsets, then windows within each episode, episodes within each task, and finally the ten tasks equally. Four episodes had no excluded windows. Episodes can appear in both subsets, so weighting their means by window counts will not recover the overall mean. [Task means and support](numbers/interval-split.json) · [Aggregation and checks](interval_audit.py)
+
 ### Does the policy match its forecast more closely on variants?
 
 ![Motion error and difference in advantage across appearances](figures/appearance.png)

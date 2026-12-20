@@ -6,6 +6,8 @@ Five policies can predict where the hand is going. Can we also use the forecast 
 
 This study extends [E6 on the first 40 physical starts](https://github.com/Neural-Representation-Dynamics-Lab/wam_interp/pull/52). The main replication uses **60 additional starts** from the ten LIBERO-10 tasks. We repeated each start across five policies with ordinary and altered appearances, giving 600 executions. We pair each forecast with what happened before the next replan. Faster-WAM and Long-WAM provide diagnostic decodes. The other three provide ordinary video forecasts. We then ran **200 more executions on 20 additional starts** to test change and completion readers with fixed rules. Both panels cover the same ten tasks. No human produced new labels for these experiments.
 
+See the [retained and excluded interval breakdown](RESULTS.md#why-the-interval-filter-matters) for the tracking sensitivity analysis. Run `python interval_audit.py` here to check task means and support against the aggregate release. With the original five private motion exports available, `python interval_audit.py /path/to/exports` rebuilds the split on standard output. The public aggregates alone cannot reconstruct the excluded windows.
+
 ## Three findings to take to the paper
 
 1. **Forecast images add information beyond issued commands and predicted hand motion.** The earlier change predictor never trained on OpenWAM or LingBot-VA. On these two policies together, adding forecast scores for task requirements raised average precision from 0.262 to 0.666 on 271 changes in 11,592 questions. The paired gain was 0.404 [0.348, 0.459]. Both policies improved separately. This is evidence about prediction. It cannot establish which signals a policy used internally.

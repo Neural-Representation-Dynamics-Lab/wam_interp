@@ -2,7 +2,7 @@
 
 E6 ([#53](https://github.com/Neural-Representation-Dynamics-Lab/wam_interp/pull/53)) found that a locked image reader ranked the first successful frame above its predecessor almost every time, yet read both sides of the success step correctly on only 67/168 new successes. This study trains a small open reader on simulator labels and asks the same question with the same metric.
 
-**Training lifts the reader from 9 to 104 of 416 held-out successes read correctly on both sides of the success step. Most remaining errors are late: the success frame is still read as not complete.**
+**Training lifts the reader from 9 to 104 of 416 held-out successes read correctly on both sides of the success step. The most common remaining error is reading the success frame as not complete.**
 
 | Reader | Both sides correct | Late (both No) | Premature (both Yes) | Reversed | Frame BA | CORR2 BA executed / generated |
 |---|---|---|---|---|---|---|
@@ -23,7 +23,7 @@ Each row is one seed on the 416 successful held-out rollouts. The four count col
 
 ## What we learned
 
-1. **The main error is lateness, not false alarms.** With hard negatives, 287 of 416 successes are still read as not complete at the success step. Only 36 are read as complete one step early. The reader tends to switch to Yes 1-3 frames after the true step.
+1. **The main error is a missed success frame, not a false alarm.** With hard negatives, 287 of 416 successes are still read as not complete at the success step, and only 36 are read as complete one step early. Rollouts stop one step after success, so we cannot see whether the reader would switch a few frames later. Of 777 single requirement changes, hard never reads 276 as Yes, and 271 of those have at most two rendered frames after the change.
 2. **Balancing by question helps rare questions at the cost of earlier Yes.** Questions with few positives were stuck at BA 0.50 under hard. hardq lifts them: both moka pots 0.51 → 0.83, black book 0.50 → 0.69, mug on right plate 0.51 → 0.61. hardq also fixes the bowl-in-drawer early Yes (0.43 → 0.08 one to five steps before the change). In return, premature reads rise from 36 to 126 and frame BA drops by 0.027. hardq is our default reader.
 3. **The codec round trip did not help on generated frames.** Generated-frame BA was 0.840 for hard + codec against 0.844 for hard.
 4. **The latent probe is best in simulation but does not transfer.** It reads 158/416 transitions correctly, but it reaches only 0.606 BA on executed CORR2 frames. That rules it out for labeling generated video.

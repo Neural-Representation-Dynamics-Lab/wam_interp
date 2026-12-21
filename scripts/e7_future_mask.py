@@ -1,13 +1,14 @@
-"""Roadmap E7: the future mask and its controls on Long-WAM and LingBot-VA, as on Fast-WAM's first_frame path.
+"""Roadmap E7: the future mask and its controls on Long-WAM, LingBot-VA and OpenWAM, as on Fast-WAM's first_frame path.
 
 Does acting without the generated future cost more on OOD than on ID, and more than an action change of that size
-would? Neither model has a trained path without its future, so the generated frames are hidden from the action
+would? No model here has a trained path without its future, so the generated frames are hidden from the action
 tokens at inference (future_mask). Two controls: past_mask hides as many tokens of the frames observed last, and
-the injected change of e7_fastwam_action_change.py. future_mask_<percent> and past_mask_<percent> hide only that
-share of each of those frames, for when the full mask leaves no successes to compare. Episodes and seeds are those
-of e7_fastwam_normal.py, run with each model's own episode settings.
+the injected change of e7_fastwam_action_change.py. OpenWAM observes one frame and has no past, so it has
+current_mask instead, which hides that frame. <mask>_<percent> hides only that share of each of those frames, for
+when the full mask leaves no successes to compare. Episodes and seeds are those of e7_fastwam_normal.py, run with
+each model's own episode settings.
 
-run     rollouts under one condition: normal, future_mask or past_mask, the masks also with a share.
+run     rollouts under one condition: normal, future_mask or the model's other mask, the masks also with a share.
 record  normal rollouts that also store, at every call, the change the mask in --condition (default future_mask)
         makes to the executed steps from the same state and call seed (normalized actions). The extra call changes
         nothing, so the episodes are the normal ones.
@@ -22,6 +23,10 @@ inject  normal rollouts where every call adds one recorded change to its execute
     python scripts/e7_future_mask.py inject --model lingbot_va --arm id --name inject_oodbank \\
         --bank results/e7_future_mask/lingbot_va/ood/record/*.json \\
         --checkpoint checkpoints/lingbot_va/libero_long --output-dir results/e7_future_mask/lingbot_va
+    python scripts/e7_future_mask.py run --model openwam --condition current_mask_50 --arm id \\
+        --checkpoint checkpoints/openwam/libero --output-dir results/e7_future_mask/openwam
+
+OpenWAM runs in its own environment (src/models/openwam/README.md), with the libero_plus extra for the simulator.
 """
 
 import argparse
@@ -39,14 +44,14 @@ from wam_interp.evaluations.LIBERO import LiberoEvalConfig
 from wam_interp.evaluations.LIBERO_PLUS import LiberoPlusEvalConfig, evaluate_libero_plus
 from wam_interp.evaluations.provenance import file_hash
 from wam_interp.interventions.future_conditioning import (
-    LingBotVAFutureAblation, LongWAMFutureAblation, split_share,
+    LingBotVAFutureAblation, LongWAMFutureAblation, OpenWAMFutureAblation, split_share,
 )
 
 
 class LongWAM:
     """Long-WAM-LIBERO-IDM, from the released bundle directory. 32 actions per call, the first ten executed."""
 
-    protocol, condition = e7.PROTOCOL, "idm"
+    protocol, condition, masks = e7.PROTOCOL, "idm", ("future_mask", "past_mask")
 
     def __init__(self, checkpoint):
         from wam_interp.models.longwam.libero_plus_adapter import LongWAMLiberoPlusAdapter
@@ -74,7 +79,7 @@ class LingBotVA:
     # Episode settings and checkpoint revision as in e7_lingbot_validity.py.
     protocol = {"action_horizon": 16, "replan_steps": 16, "num_steps_wait": 5, "max_steps": 796,
                 "camera_resolution": 128}
-    condition = "video"
+    condition, masks = "video", ("future_mask", "past_mask")
 
     def __init__(self, checkpoint):
         from wam_interp.models.lingbot_va.libero_plus_adapter import LingBotVALiberoPlusAdapter
@@ -100,7 +105,37 @@ class LingBotVA:
         return actions
 
 
-MODELS = {"longwam": LongWAM, "lingbot_va": LingBotVA}
+class OpenWAM:
+    """OpenWAM-Alpha-Sim-LIBERO, from the released checkpoint directory. 32 actions per call, the first ten executed."""
+
+    protocol, condition, masks = e7.PROTOCOL, "joint", OpenWAMFutureAblation.masks
+
+    def __init__(self, checkpoint):
+        from wam_interp.models.openwam.libero_plus_adapter import OpenWAMLiberoPlusAdapter
+        from wam_interp.models.openwam.loader import load_openwam, resolve_checkpoint_file
+
+        class SeededOpenWAM(OpenWAMLiberoPlusAdapter):
+            def inference_defaults(self):
+                """Without upstream's constant seed 42, so every call gets its episode's seed as on the other models."""
+                return {name: value for name, value in super().inference_defaults().items() if name != "seed"}
+
+        self.adapter = SeededOpenWAM(load_openwam(checkpoint))
+        self.ablation = OpenWAMFutureAblation(self.adapter)
+        # The slots of the 80-D action vector that LIBERO's actions use; the model leaves the others at zero.
+        self.channels = self.adapter.architecture.normalizer._dst_index
+        self.provenance = {"checkpoint_sha256": file_hash(resolve_checkpoint_file(checkpoint)),
+                           "dataset_stats_sha256": file_hash(checkpoint / "normalization_stats.npy")}
+
+    def executed(self, actions):
+        return torch.from_numpy(actions[:self.protocol["replan_steps"], self.channels])
+
+    def add(self, actions, change):
+        actions = actions.copy()
+        actions[:len(change), self.channels] += change.numpy()
+        return actions
+
+
+MODELS = {"longwam": LongWAM, "lingbot_va": LingBotVA, "openwam": OpenWAM}
 
 
 class ChangeRecorder(Wrapper):
@@ -143,7 +178,9 @@ class ChangeInjection(Wrapper):
 
     def begin_episode(self, observation):
         self.calls = 0
-        self.adapter.begin_episode(observation)
+        begin = getattr(self.adapter, "begin_episode", None)
+        if callable(begin):  # OpenWAM keeps nothing between calls
+            begin(observation)
 
     def predict_action(self, request, recorder=None):
         if self.calls == 0:
@@ -192,12 +229,6 @@ def evaluate(spec, policy, parser, args, name, **extra):
     return report
 
 
-def mask_condition(text):
-    if text != "normal":
-        split_share(text)  # a ValueError here is argparse's usage error
-    return text
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("step", choices=("run", "record", "inject"))
@@ -205,9 +236,9 @@ def main():
     parser.add_argument("--arm", choices=("id", "ood"), required=True)
     parser.add_argument("--checkpoint", type=Path, required=True, help="the model's released directory")
     parser.add_argument("--output-dir", type=Path, required=True)
-    parser.add_argument("--condition", type=mask_condition,
-                        help="run: normal (default), future_mask or past_mask, with _<percent> to hide a share of each "
-                             "frame; record: the mask whose change is stored")
+    parser.add_argument("--condition",
+                        help="run: normal (default), future_mask, past_mask or, for OpenWAM, current_mask, with "
+                             "_<percent> to hide a share of each frame; record: the mask whose change is stored")
     parser.add_argument("--bank", type=Path, nargs="+", help="inject: report JSONs of the record step")
     parser.add_argument("--name", help="inject: condition folder, e.g. inject_oodbank")
     parser.add_argument("--id-states", type=int, default=5, help="initial states per original task")
@@ -225,6 +256,11 @@ def main():
         parser.error("--condition only applies to run and record")
     if args.step == "record" and args.condition == "normal":
         parser.error("record needs a mask")
+    if args.condition not in (None, "normal"):
+        try:
+            split_share(args.condition, args.model, MODELS[args.model].masks)
+        except ValueError as error:
+            parser.error(str(error))
 
     spec = MODELS[args.model](args.checkpoint)
     if args.step == "run":

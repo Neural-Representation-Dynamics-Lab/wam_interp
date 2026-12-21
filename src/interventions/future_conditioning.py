@@ -15,6 +15,9 @@ Long-WAM and LingBot-VA have no trained path without the future. There ``future_
 frames from the action tokens and ``past_mask`` hides as many tokens of the frames observed last. With a share,
 ``future_mask_90`` and ``past_mask_90`` hide that percentage of every one of those frames: the same positions in
 each frame and under both masks, nested across percentages.
+
+OpenWAM observes a single frame, so it has no past to hide. Its control is ``current_mask``, which hides that frame,
+or the same share of it as ``future_mask`` hides of every generated one.
 """
 
 import re
@@ -30,10 +33,10 @@ MASKS = (*FULL_MASKS, *PARTIAL_MASKS)
 CONDITIONS = ("normal", *MASKS, "resample")
 
 
-def split_share(condition: str, model: str = "this model"):
-    """Mask and percentage of a Long-WAM or LingBot-VA condition: ``future_mask_90`` is ("future_mask", 90), and a
-    mask without a share hides 100%."""
-    match = re.fullmatch(r"(future_mask|past_mask)(?:_([1-9]\d?))?", condition)
+def split_share(condition: str, model: str = "this model", masks: tuple[str, ...] = ("future_mask", "past_mask")):
+    """Mask and percentage of a condition with a share: ``future_mask_90`` is ("future_mask", 90), and a mask
+    without a share hides 100%. ``masks`` are the ones the model has."""
+    match = re.fullmatch(rf"({'|'.join(masks)})(?:_([1-9]\d?))?", condition)
     if match is None:
         raise ValueError(f"{model} has no {condition!r} condition")
     return match[1], int(match[2] or 100)
@@ -230,6 +233,41 @@ class LingBotVAFutureAblation:
         finally:
             for attention, attend in patched:
                 attention.attn_op = attend
+
+
+class OpenWAMFutureAblation:
+    """Takes the mask hook of one OpenWAM adapter; ``condition`` is ``normal`` or a mask of split_share.
+
+    Video and action are denoised together, so at every denoising step the action rows of the joint mask lose the
+    generated frames or, under ``current_mask``, the observed one. The video rows stay. In a ``mutual`` checkpoint
+    the generated frames also read the action, so a mask changes them through the action it changes; on the other
+    models they are those of a normal call.
+    """
+
+    masks = ("future_mask", "current_mask")
+
+    def __init__(self, adapter: Any, subset_seed: int = 0):
+        if adapter.attention_mask_hook is not None:
+            raise ValueError("The adapter already has an attention_mask_hook")
+        self.subset_seed = subset_seed
+        self.condition = "normal"
+        adapter.attention_mask_hook = self.edit
+
+    def edit(self, mask, layout):
+        if self.condition == "normal":
+            return mask
+        name, percent = split_share(self.condition, "OpenWAM", self.masks)
+        frame, video = layout["video_tokens_per_frame"], layout["s_video"]
+        if video % frame or video < 2 * frame:
+            raise ValueError("Masks assume one observed and at least one generated latent frame, got "
+                             f"{video} video tokens at {frame} per frame")
+        frames = torch.arange(1, video // frame) if name == "future_mask" else torch.arange(1)
+        hidden = (frames[:, None] * frame + share_positions(percent, frame, self.subset_seed)).flatten()
+        hidden = hidden.to(mask.device)
+        if not mask[video:, hidden].all():
+            raise ValueError(f"{self.condition} hides tokens the action does not see in mask mode {layout['mode']!r}")
+        mask[video:, hidden] = False
+        return mask
 
 
 class FutureAblationPolicy:

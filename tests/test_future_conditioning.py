@@ -9,7 +9,7 @@ import torch
 
 from wam_interp.interventions.future_conditioning import (
     PARTIAL_PERCENTS, FastWAMFutureAblation, FasterWAMFutureAblation, FutureAblationPolicy, LingBotVAFutureAblation,
-    LongWAMFutureAblation, mask_columns, share_positions, split_share,
+    LongWAMFutureAblation, OpenWAMFutureAblation, mask_columns, share_positions, split_share,
 )
 from wam_interp.types import InferenceResult
 
@@ -209,6 +209,9 @@ def test_shares_are_parsed_nested_and_complete():
     for condition in ("future_mask_0", "future_mask_100", "past_mask_x", "current_mask_90", "normal"):
         with pytest.raises(ValueError, match="condition"):
             split_share(condition)
+    assert split_share("current_mask_50", masks=OpenWAMFutureAblation.masks) == ("current_mask", 50)
+    with pytest.raises(ValueError, match="OpenWAM has no 'past_mask' condition"):
+        split_share("past_mask", "OpenWAM", OpenWAMFutureAblation.masks)
     for frame in (98, 32):
         shares = [share_positions(percent, frame).tolist() for percent in range(1, 101)]
         assert all(set(a) <= set(b) for a, b in zip(shares, shares[1:]))
@@ -349,3 +352,40 @@ def test_lingbot_last_action_pass_is_masked_and_normal_reads_everything():
     ablation.condition = "resample"
     with pytest.raises(ValueError, match="no 'resample' condition"):
         model.transformer.forward({}, update_cache=0, action_mode=True)
+
+
+def openwam_mask(condition, frames=3, tokens=120, mode="mutual"):
+    """The joint mask of an OpenWAM checkpoint, one observed latent frame first, as the adapter's hook edits it."""
+    video = frames * tokens
+    mask = torch.ones(video + ACTION_LEN, video + ACTION_LEN, dtype=torch.bool)
+    mask[:tokens, tokens:] = False  # the observed frame reads only itself
+    if mode == "video_sees_action":
+        mask[video:, tokens:video] = False
+    adapter = SimpleNamespace(attention_mask_hook=None)
+    OpenWAMFutureAblation(adapter).condition = condition
+    layout = {"s_video": video, "s_action": ACTION_LEN, "video_tokens_per_frame": tokens, "mode": mode}
+    return mask, adapter.attention_mask_hook(mask.clone(), layout)
+
+
+@pytest.mark.parametrize("condition, frames", [("future_mask", (1, 2)), ("current_mask", (0,)),
+                                               ("future_mask_71", (1, 2)), ("current_mask_71", (0,))])
+def test_openwam_masks_hide_the_same_positions_of_each_frame_from_action_rows_only(condition, frames):
+    before, after = openwam_mask(condition)
+    positions = share_positions(71 if condition.endswith("71") else 100, 120).tolist()
+    hidden = [frame * 120 + p for frame in frames for p in positions]
+    assert len(positions) == (85 if condition.endswith("71") else 120)
+    assert not after[360:, hidden].any() and (~after[360:]).sum() == ACTION_LEN * len(hidden)
+    assert torch.equal(after[:360], before[:360])
+
+
+def test_openwam_normal_leaves_the_mask_alone_and_other_cases_are_rejected():
+    before, after = openwam_mask("normal")
+    assert torch.equal(before, after)
+    with pytest.raises(ValueError, match="generated latent frame"):
+        openwam_mask("future_mask", frames=1)
+    with pytest.raises(ValueError, match="does not see"):
+        openwam_mask("future_mask", mode="video_sees_action")
+    with pytest.raises(ValueError, match="no 'past_mask' condition"):
+        openwam_mask("past_mask")
+    with pytest.raises(ValueError, match="already has"):
+        OpenWAMFutureAblation(SimpleNamespace(attention_mask_hook=print))

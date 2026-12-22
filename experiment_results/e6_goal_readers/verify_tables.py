@@ -28,7 +28,15 @@ def verify(cells, *expected):
 
 
 def verify_tables():
-    risk, motion, shift, readers, rules, joint = tables("RESULTS.md")
+    from interval_audit import SPLITS, verify_split
+
+    risk, motion, split, shift, readers, rules, joint = tables("RESULTS.md")
+    data = read("interval-split")
+    verify_split(data)
+    for name, row in zip(SPLITS, split, strict=True):
+        s = data[name]
+        verify(row, s["windows"], s["episodes"], s["lookup"], s["forecast"],
+               s["lookup"] - s["forecast"], s["local_forecast"], s["lookup"] - s["local_forecast"])
     p = read("prediction-new")["groups"]
     for name, row in zip(("openwam", "lingbot_va", "transfer", "fastwam_idm", "fasterwam",
                           "longwam_idm", "all"), risk, strict=True):
@@ -75,7 +83,7 @@ def verify_tables():
         q = read("joint-completion")["study"]["primary"]["results"][name]
         verify(row, *(q[k] for k in ("paired_success", "final_positive", "too_early",
                                      "early_real", "early_codec", "timeout_alarm")))
-    print("Results tables   Checked all six against unrounded data")
+    print("Results tables   Checked all seven against unrounded data")
 
 
 if __name__ == "__main__":

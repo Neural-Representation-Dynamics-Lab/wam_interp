@@ -50,6 +50,7 @@ def apply_future_hook(model, latents):
 def capture_future(model, donor=None, *, future_only=False):
     """Capture CPU latents and optionally replace future time slices only.
 
+    `donor` is a latent tensor, or a function of the generated latents that returns one.
     Sequential use only. The model must expose the explicit native boundary.
     Donor semantic/context validation belongs to the paired experiment runner.
     """
@@ -68,9 +69,10 @@ def capture_future(model, donor=None, *, future_only=False):
         captured["original"] = editable.detach().to("cpu", copy=True)
         if donor is not None:
             import torch
-            if future_only and (donor.dtype != latents.dtype or not torch.isfinite(donor).all()):
+            replace = donor(latents.detach().clone()) if callable(donor) else donor
+            if future_only and (replace.dtype != latents.dtype or not torch.isfinite(replace).all()):
                 raise ValueError("Invalid future precision or values")
-            replacement = torch.as_tensor(donor, device=latents.device, dtype=latents.dtype)
+            replacement = torch.as_tensor(replace, device=latents.device, dtype=latents.dtype)
             if replacement.shape != editable.shape:
                 raise ValueError("Donor and recipient latent shapes differ")
             latents[:, :, 1:] = replacement if future_only else replacement[:, :, 1:]

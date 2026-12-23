@@ -81,6 +81,7 @@ Early against late on seed 47 was found after the data (3 / 23, p 8.8e-5) and th
 - `numbers/cl_counts.json`: rescue and break counts per contrast, the unedited model's success on the CL2 starts,
   seed 47 early against late, and timeouts, computed from the per-episode reports.
 - Code: `scripts/cl_timing.py` (runs) and `scripts/cl_read.py` (reader), with the bootstrap in `scripts/sem1_read.py`.
+- Exact runner versions in `source/`, used as `scripts/cl_timing.py` on commit `base_revision.txt` with `source/e7_fastwam_normal.py`: `cl_timing_cl1.py` (CL1 arms), `cl_timing_cl1_native.py` (CL1 source and native runs), `cl_timing_cl2.py`, `cl_timing_cl3.py` (CL3, CL3R).
 
 Limits: one model, one benchmark, 10 task clusters, so the bootstrap intervals may be optimistic. Late, early and
 normal have two seeds; slow and replan 10 have one. The normal arms are near ceiling, so rescue rates cannot be

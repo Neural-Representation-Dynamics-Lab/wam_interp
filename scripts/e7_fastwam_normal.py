@@ -66,8 +66,8 @@ class RolloutRecorder:
             self.path = None
 
 
-def load_adapter(checkpoint, dataset_stats):
-    cfg = compose_fastwam_config(TASK, benchmark="libero_plus")
+def load_adapter(checkpoint, dataset_stats, overrides=None):
+    cfg = compose_fastwam_config(TASK, overrides=overrides, benchmark="libero_plus")
     model = load_fastwam(cfg, checkpoint, device="cuda", dtype="bfloat16")
     return FastWAMLiberoPlusAdapter(model, data_config=OmegaConf.to_container(cfg.data.train, resolve=True),
                                     dataset_stats=dataset_stats)

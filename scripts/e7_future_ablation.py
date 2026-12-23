@@ -82,8 +82,9 @@ def original_tasks():
     return tasks
 
 
-def evaluate_original(policy, config, num_states):
-    """Same loop and record format as evaluate_libero_plus, over the original tasks."""
+def evaluate_original(policy, config, num_states, starts=None):
+    """Same loop and record format as evaluate_libero_plus, over the original tasks (only `starts`, a set of
+    (task_id, initial state) pairs, if given)."""
     config.validate()
     path = report_path(config.output_dir, "libero_10_original")
     report = {"benchmark": "libero_10_original_via_libero_plus", "completed": False, "config": _json_safe(config),
@@ -93,6 +94,8 @@ def evaluate_original(policy, config, num_states):
         env = create_libero_environment(task, config.camera_resolution, _episode_seed(config.seed, task_id, 0))
         try:
             for trial in range(num_states):
+                if starts is not None and (task_id, trial) not in starts:
+                    continue
                 result = run_libero_episode(
                     model=policy, env=env, task=task, task_id=task_id, trial_index=trial, initial_state_index=trial,
                     initial_state=states[trial], config=config, seed=_episode_seed(config.seed, task_id, trial),

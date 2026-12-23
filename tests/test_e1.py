@@ -83,6 +83,16 @@ def test_hook_preserves_anchor_and_cleans_up():
     assert not hasattr(model, "_research_future_hook")
 
 
+def test_callable_donor_edits_the_generated_future():
+    model = SimpleNamespace(research_future_boundary=BOUNDARY)
+    original = torch.arange(12.).reshape(1, 1, 3, 2, 2)  # [B, C, T, H, W]
+    with capture_future(model, lambda z: z[:, :, [0, 2, 2]]) as capture:
+        patched = apply_future_hook(model, original)
+    assert torch.equal(patched[:, :, :1], original[:, :, :1])
+    assert torch.equal(patched[:, :, 1:], original[:, :, [2, 2]])
+    assert torch.equal(capture["original"], original) and torch.equal(capture["used"], patched)
+
+
 def test_hook_error_cleans_up():
     model = SimpleNamespace(research_future_boundary=BOUNDARY)
     with pytest.raises(ValueError):

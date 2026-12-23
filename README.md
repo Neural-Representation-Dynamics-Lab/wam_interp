@@ -151,6 +151,21 @@ Use `src/evaluations/LIBERO/` as the example, but keep the new benchmark in its 
 
 Keep evidence about representation content, causal influence on actions, and task benefit separate. Generic PyTorch hooks only observe named module boundaries; they do not automatically expose functional attention values or post-RoPE caches. See [the architecture guide](docs/architecture.md) and [experiment protocol](docs/experiment_protocol.md) for limits and recording practices.
 
+## Scripted-future and closed-loop runners
+
+Runners behind `experiment_results/{fastwam_sem2a,fastwam_sem2b,lingbot_lb1,scripted_timing_tm,fastwam_cl_timing,fastwam_mech}`. Run from the repo root (`python scripts/<name>.py`), in the LIBERO-Plus environment that `scripts/cluster/libero_env.sh` builds (`libero_env "lingbot_va,fastwam" 1`; torch 2.7.1, cu128). Checkpoints: LingBot-VA `robbyant/lingbot-va-posttrain-libero-long@0e89d1e`; Fast-WAM IDM `libero_optional_idm_2cam224.pt` and its dataset stats, as `scripts/cluster/fastwam_idm.sh` downloads them. Each runner takes `--tasks` to split a run; `python scripts/merge_runs.py OUT RUN...` joins the parts before a read.
+
+| Result | Run | Read |
+|---|---|---|
+| SEM2a | `sem1_scripted_edits.py --sem2a --checkpoint CK --dataset-stats STATS --output-dir OUT` | `sem2a_read.py OUT E7_ID_ROWS SEM1_ROWS` |
+| SEM2b | `sem1_scripted_edits.py --sem2b --checkpoint CK --dataset-stats STATS --output-dir OUT`; render check `sem2b_render_check.py OUT` | `sem2b_read.py OUT E7_ID_ROWS` |
+| LB1 (follow 0.81) | `lb_scripted.py --checkpoint CK --output-dir OUT` | `lb_read.py OUT` |
+| TM1 | `tm_scripted.py --checkpoint CK --output-dir OUT` | `tm_read.py OUT` |
+| TM2 | `sem1_scripted_edits.py --timing --checkpoint CK --dataset-stats STATS --output-dir OUT` | `tm_read.py OUT` |
+| CL1-CL3R, MECH | `cl_timing.py --arm {source,timed,own} --replan-steps R --tasks T... --seed S --checkpoint CK --dataset-stats STATS --output-dir OUT` (`--timing`, `--sources-dir` for the timed arm) | `cl_read.py [--own\|--cl3\|--cl3r\|--mech\|--mech3] N10=DIR ...` |
+
+CPU tests: `pytest tests/test_sem1.py tests/test_sem2b.py tests/test_lb.py tests/test_tm.py tests/test_ref_eef.py tests/test_cl.py`. `lb_scripted.py --check` (one start, repeated native prediction) is the GPU smoke. Each run writes `source_sha256.txt` of the tree it ran; compare it with the one the result came from.
+
 ## References
 
 - [From World Models to World Action Models: A Concise Tutorial for Robotics](https://arxiv.org/abs/2607.00836)

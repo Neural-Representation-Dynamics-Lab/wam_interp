@@ -16,6 +16,10 @@ scene patch (c) tinted. Per label and edit x: <label>_O0F1x (edited future), _O1
 _O1F1x (both), plus native_<present> under each edited present. Saves edit sizes per start (edits.json). Read with
 sem2b_read.py.
 
+--timing (TM2, tasks/corr2.md) drops the half-speed and dimmed clips and runs TM1's timing clips of each scripted run
+(timing(): normal, "_early" there by the middle frame, "_late" moving from the frame after it; all end on the last
+frame), and records the end-effector shift along the pair axis after every control step (axis_m). Read with tm_read.py.
+
     python scripts/sem1_scripted_edits.py --output-dir results/sem1 \
         --checkpoint checkpoints/fastwam/libero_optional_idm_2cam224.pt \
         --dataset-stats checkpoints/fastwam/libero_optional_idm_2cam224_dataset_stats.json
@@ -34,6 +38,12 @@ import numpy as np
 def half(rgb):
     """uint8 image(s) at half intensity, rounded."""
     return np.round(rgb * 0.5).astype(np.uint8)
+
+
+def timing(steps):
+    """Frame indices into a scripted run for TM1/TM2's clips; all start at steps[0] and end on steps[-1]."""
+    last = steps[-1]
+    return {"": list(steps), "_early": [min(2 * s, last) for s in steps], "_late": [max(0, 2 * s - last) for s in steps]}
 
 
 def dim(clip):
@@ -120,14 +130,24 @@ def edited_clips(frames, label, other, steps):
     return {x: clip(v) for x, v in variant.items()}
 
 
-def clips(references, frame_steps, slow):
-    """{name: clip} for each pair label: E7's clip, the half-speed clip (if slow) and the dimmed clip."""
+def clips(references, frame_steps, slow, timed=False):
+    """{name: clip} for each pair label: E7's clip, then the timing clips (if timed) or the half-speed clip (if slow)
+    and the dimmed clip."""
     from wam_interp.experiments.simulator_video import paired_camera_clip
 
     half = [s // 2 for s in frame_steps]  # the same scripted run, half as far in the same time
     out = {}
     for label, ref in references.items():
         out[label] = ref.clip
+        if timed:
+            for suffix, idx in timing(frame_steps).items():
+                clip = paired_camera_clip(ref.arrays["agentview"][idx], ref.arrays["wrist"][idx])
+                if suffix == "":
+                    if not np.array_equal(clip, ref.clip):
+                        raise RuntimeError("Rebuilt normal clip differs from E7's clip")
+                else:
+                    out[label + suffix] = clip
+            continue
         if slow:
             out[f"{label}_slow"] = paired_camera_clip(ref.arrays["agentview"][half], ref.arrays["wrist"][half])
         out[f"{label}_dim"] = dim(ref.clip)
@@ -183,7 +203,12 @@ def run_start(adapter, protocol, args, start, folder):
     try:
         observed = E7.check_start(pilot, references, adapter.model)
         _, axis = E7.object_axis(references[labels[0]], labels)
-        videos = clips(references, protocol["pilot"]["frame_steps"], not (args.sem2a or args.sem2b))  # no slow cells
+        videos = clips(references, protocol["pilot"]["frame_steps"], not (args.sem2a or args.sem2b or args.timing),
+                           timed=args.timing)  # no slow cells in SEM2a/b/TM2
+        if args.timing:
+            steps = list(range(protocol["pilot"]["frame_steps"][-1] + 1))
+            row["scripted_axis_m"] = {lab: ((ref.arrays["eef_position"][steps, :2] - ref.arrays["eef_position"][0, :2])
+                                            @ axis).tolist() for lab, ref in references.items()}
         native_request = pilot.request
         row["seeds"] = {}
         for seed in protocol["action_seeds"]:
@@ -242,6 +267,12 @@ def run_start(adapter, protocol, args, start, folder):
                 "axis_shift_m": {n: float(np.dot(eef[-1, :2] - eef[0, :2], axis)) for n, (_, eef) in runs.items()},
                 "endpoint_m": {n: eef[-1].tolist() for n, (_, eef) in runs.items()},
                 "termination": {n: r.metadata["rollout"]["termination"] for n, (r, _) in runs.items()}}
+            if args.timing:
+                horizon = protocol["pilot"]["frame_steps"][-1]
+                if any(len(eef) != horizon + 1 for _, eef in runs.values()):
+                    raise RuntimeError(f"A rollout ended before {horizon} steps")
+                row["seeds"][str(seed)]["axis_m"] = {n: ((eef[:, :2] - eef[0, :2]) @ axis).tolist()
+                                                     for n, (_, eef) in runs.items()}
             np.savez_compressed(folder / f"seed_{seed}.npz", **{f"{n}_eef": eef for n, (_, eef) in runs.items()},
                                 **{f"{n}_actions": r.actions for n, (r, _) in runs.items()},
                                 **({f"{n}_future": f for n, f in futures.items()} if args.sem2a or args.sem2b else {}))
@@ -261,13 +292,15 @@ def main():
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--sem2a", action="store_true", help="also run the dimmed-observation cells (SEM2a)")
     parser.add_argument("--sem2b", action="store_true", help="also run the render-edit cells (SEM2b)")
+    parser.add_argument("--timing", action="store_true", help="the timing clips instead of slow/dim (TM2)")
     parser.add_argument("--tasks", type=int, nargs="+", help="only these base tasks (split a run across jobs)")
     args = parser.parse_args()
     protocol = json.loads(args.protocol.read_text())
 
     adapter = load_adapter(args, protocol)
     args.output_dir.mkdir(parents=True, exist_ok=True)
-    report = {"experiment": "SEM2b target presence and arm appearance" if args.sem2b else
+    report = {"experiment": "TM2 timing-shifted scripted futures" if args.timing else
+              "SEM2b target presence and arm appearance" if args.sem2b else
               "SEM2a present x future lighting" if args.sem2a else "SEM1 slowed and dimmed scripted futures",
               "protocol": protocol,
               "checkpoint": str(args.checkpoint), "source": "source_sha256.txt",  # the job's copy has no .git

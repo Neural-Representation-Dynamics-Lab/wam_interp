@@ -70,6 +70,7 @@ seeds 48 and 49 pooled.
   against its reference runs. `example_episode_gap.json`: the finger-gap trace of the Figure 1 start.
 - Code: `scripts/cl_timing.py` (runs, `--grip-timing`, `--replan-steps 16`), `scripts/cl_read.py` (`--mech`,
   `--mech3`), `scripts/cl_grasp.py` (grasp counts).
+- Exact runner versions in `source/`, used as `scripts/cl_timing.py` as in `../fastwam_cl_timing`: `cl_timing_mech1.py` (MECH1), `cl_timing_mech2.py` (MECH2, MECH3, MECH3S); `cl_grasp.py` as run.
 
 Limits: one model, one benchmark, 10 task clusters. MECH1 has one seed. The grasp analysis was defined after the
 data. Swapping the arm and gripper breaks their coordination, and the swapped arm fails somewhat differently from the

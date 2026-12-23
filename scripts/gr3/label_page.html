@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Goal labels</title>
+<style>
+body{font:16px system-ui,sans-serif;max-width:1100px;margin:24px auto;padding:0 16px;color:#222}
+h1{font-size:20px} .q{font-size:22px;font-weight:600;margin:16px 0}
+img.one{width:448px;height:448px;border:1px solid #ccc}
+.strip{display:flex;gap:6px;flex-wrap:wrap} .strip img{width:148px;height:148px;border:3px solid transparent;cursor:pointer}
+.strip img.sel{border-color:#1a73e8} button{font-size:18px;padding:10px 22px;margin:8px 8px 0 0;cursor:pointer}
+.bar{color:#666;margin:8px 0} .hint{color:#666;font-size:14px}
+</style></head><body>
+<h1>Goal labels</h1>
+<div id="start">
+<p>Each screen shows a robot camera image and one question. Answer from the image alone. If the image is too blurred or
+the object is missing or distorted, answer <b>Can't tell</b>. Some screens show 7 frames in time order: click the
+<b>first</b> frame where the answer is Yes (or Can't tell). Keys: Y, N, C.</p>
+<p>Your name: <input id="who"> <button onclick="begin()">Start</button></p></div>
+<div id="task" hidden><div class="bar" id="bar"></div><div class="q" id="q"></div><div id="view"></div>
+<div id="btns"></div><p class="hint">Answers stay in this page until you download them.</p></div>
+<div id="end" hidden><p>Done. <button onclick="save()">Download answers (CSV)</button></p></div>
+<script>
+const ITEMS = __ITEMS__;
+let i = 0, who = "", t0 = 0, sel = null; const ans = [];
+function begin(){ who = document.getElementById("who").value.trim(); if(!who) return;
+  document.getElementById("start").hidden = true; document.getElementById("task").hidden = false; show(); }
+function show(){
+  if(i >= ITEMS.length){ document.getElementById("task").hidden = true; document.getElementById("end").hidden = false; return; }
+  const it = ITEMS[i]; t0 = Date.now(); sel = null;
+  document.getElementById("bar").textContent = `${i + 1} / ${ITEMS.length}`;
+  document.getElementById("q").textContent = it.q;
+  const v = document.getElementById("view"), b = document.getElementById("btns");
+  if(it.kind === "frame"){
+    v.innerHTML = `<img class="one" src="data:image/jpeg;base64,${it.img}">`;
+    b.innerHTML = `<button onclick="rec('yes')">Yes</button><button onclick="rec('no')">No</button><button onclick="rec('cant_tell')">Can't tell</button>`;
+  } else {
+    v.innerHTML = `<div class="strip">${it.imgs.map((s, k) => `<img data-k="${k}" src="data:image/jpeg;base64,${s}">`).join("")}</div>`;
+    v.querySelectorAll("img").forEach(im => im.onclick = () => { v.querySelectorAll("img").forEach(x => x.classList.remove("sel")); im.classList.add("sel"); sel = im.dataset.k; });
+    b.innerHTML = `<button onclick="if(sel!==null) rec('first_yes_' + sel)">Next</button><button onclick="rec('none_yes')">No frame is Yes</button><button onclick="rec('cant_tell')">Can't tell</button>`;
+  }
+}
+function rec(a){ ans.push([ITEMS[i].id, ITEMS[i].kind, a, Date.now() - t0]); i++; show(); }
+document.addEventListener("keydown", e => { if(document.getElementById("task").hidden || ITEMS[i]?.kind !== "frame") return;
+  const k = {y: "yes", n: "no", c: "cant_tell"}[e.key.toLowerCase()]; if(k) rec(k); });
+function save(){ const rows = [["labeler","id","kind","answer","ms"], ...ans.map(r => [who, ...r])];
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([rows.map(r => r.join(",")).join("\n")], {type: "text/csv"}));
+  a.download = `goal-labels-${who}.csv`; a.click(); }
+</script></body></html>

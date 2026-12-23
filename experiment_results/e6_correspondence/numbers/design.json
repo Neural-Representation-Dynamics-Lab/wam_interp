@@ -1,0 +1,92 @@
+{
+  "panels": ["primary", "third", "fresh"],
+  "policies": {
+    "fastwam_idm": {
+      "sha256": {
+        "libero_optional_idm_2cam224.pt": "26b4efffded221b9a303ca8f2cddb9999c8b7524e2751c855c74a986242ce8b4",
+        "libero_optional_idm_2cam224_dataset_stats.json": "30f81ad7d5076e97323e3328bce003e01a04cb21327b5bacd21bb72846768638"
+      },
+      "action_horizon": 32, "denoising_steps": 10, "image_size": 256, "settle": 30, "maximum_steps": 700, "condition": "idm", "policy": "FastWAM Optional IDM",
+      "release": "yuanty/fastwam", "revision": "8eaceeb24c3cc92ff2a9c9a9d266a4941b836705", "weights": "libero_optional_idm_2cam224.pt",
+      "manifest_sha256": "5351c5cba929c19ec4c320e07752e0b816c56064fb4b7061f3a363eb14f63526", "readout": "completed visual latents", "proxy": false, "saved_horizon": 8,
+      "replan_stride": 10, "first_scored": 0
+    },
+    "fasterwam": {
+      "sha256": {
+        "libero/dataset_stats.json": "c06dc67fcf819b04e2720c90e3d02e0bc70283af9bca3cc77a7a162432fd0910",
+        "libero/step_021700.pt": "01be4efca565d1890fd8a7dc1507b01c00c8cc63c16ae252287492ba9ac7550d"
+      },
+      "action_horizon": 32, "denoising_steps": 10, "image_size": 256, "settle": 30, "maximum_steps": 700, "condition": "one_pass_future_cache", "policy": "Faster-WAM",
+      "release": "hustvl/FasterWAM", "revision": "6bf9471ced6919a15ab8fded89f7772f5060c44b", "weights": "libero/step_021700.pt",
+      "manifest_sha256": "f5a98b0758412c10ebdf5455c3c84be7fad723f6da8ef8fc9311220f83399414", "readout": "one-pass future cache with a diagnostic decode", "proxy": true,
+      "saved_horizon": 16, "replan_stride": 16, "first_scored": 0
+    },
+    "longwam_idm": {
+      "sha256": {
+        "dataset_stats.json": "bd8ab0bd5cf832546277ba661c0c1efde9e9642977fdc1fec599469bf090d168",
+        "model.pt": "2596885d07af089e83ebaf2e1cfc6cee9dc4001e5cfd90b279e60d02a32aaf17"
+      },
+      "action_horizon": 32, "denoising_steps": 10, "image_size": 256, "settle": 30, "maximum_steps": 700, "condition": "idm", "policy": "Long-WAM IDM",
+      "release": "Efficient-Large-Model/Long-WAM-LIBERO-IDM", "revision": "eca2710140fc0d03a2b0259db1d49d5ca60d5122", "weights": "model.pt",
+      "manifest_sha256": "4d1bb7b5acf5a0d0683967cc01887197d5fba5e4767659c033a70e855f8de345",
+      "readout": "noisy future latents with velocity extrapolation for measurement", "proxy": true, "saved_horizon": 8, "replan_stride": 10, "first_scored": 0
+    },
+    "openwam": {
+      "sha256": {
+        "checkpoint_step_10690.safetensors": "34c9a6c9af67dda9aaffa2edc0efa29b28eeee1c26dea419f98065c80508c96a",
+        "normalization_stats.npy": "f3fd7daa340ee6cbcb0d6a489a130f1e866c2688fcc40ffd98cae506b4d0cc8e"
+      },
+      "action_horizon": 32, "denoising_steps": 10, "image_size": 256, "settle": 30, "maximum_steps": 700, "condition": "joint", "policy": "OpenWAM Alpha",
+      "release": "OpenWAM/OpenWAM-Alpha-Sim-LIBERO", "revision": "110b07e4d5581c81520a77419cbb0e9371df231b", "weights": "checkpoint_step_10690.safetensors",
+      "manifest_sha256": "8fd31d6f3051e95cb80d22593683be0a0cb75726b0f4d46cbd9637e8551d90cb", "readout": "joint denoising", "proxy": false, "saved_horizon": 8,
+      "replan_stride": 10, "first_scored": 0
+    },
+    "lingbot_va": {
+      "sha256": {
+        "transformer/diffusion_pytorch_model-00001-of-00003.safetensors": "88dff14bbc5c9550613472360637e00eaadc2152c21c2981dc2031f9501302ed",
+        "transformer/diffusion_pytorch_model-00002-of-00003.safetensors": "6ee0a0dc55eff6f3460c9b39d609a51173083841f4c04a6d2602c98171c95f53",
+        "transformer/diffusion_pytorch_model-00003-of-00003.safetensors": "85fb23d038dad862dd066ef0cd6cda35576830192606d7140662741432719022",
+        "transformer/diffusion_pytorch_model.safetensors.index.json": "a18d0b385025c88d29a0c1f26bbc44d86d374f48e2a0a35d5b4ce10e5e43135f"
+      },
+      "action_horizon": 16, "denoising_steps": 20, "image_size": 128, "settle": 5, "maximum_steps": 796, "condition": "video", "policy": "LingBot-VA",
+      "release": "robbyant/lingbot-va-posttrain-libero-long", "revision": "0e89d1e753019988aba484e8da2dc0810e264d9f",
+      "weights": "transformer/diffusion_pytorch_model.safetensors.index.json", "manifest_sha256": "8d57eb5b8a61e818d171292f1e4333c66a46d3df526ac513eeb8e4afa5af3897",
+      "readout": "streaming video with observed history", "proxy": false, "saved_horizon": 16, "replan_stride": 16, "first_scored": 12
+    }
+  },
+  "capture_revision": "8f5bfb66956abcdc71773f7b5ca3850d50c20cde",
+  "protocol_sha256": {
+    "PROTOCOL": "56d04bd0eca30a0652a232ed1e2897fde43f8bacf62946a95673a59550473159", "THIRD_SEED": "cab43224f6fad568ca535704ae33d2911a26a921c8c4c6e4c531a5c6dea137fd",
+    "FRESH_SCENES": "7bba5f662cf66be9a17ee7e23e06ab72f56d7d055ba805d6fbcf3b44b00340c0",
+    "ISSUED_PLAN": "7b605c5378775d13fd00c712c3d145ebfb2db36de96edb150d271905580e8c4e", "HELD_GATE": "d89e22c775f721666caa8f6b35acf13df34fe68d64272b1592295ccabad0a0e8",
+    "WITHIN_PLAN": "3650c176213a376dffefd41a32b2e6dcb739e742b5d432cc6dd55db8a9bf76f4",
+    "TIMING_CONTROLS": "acc83c2394e701fa9c34fa7262c1d0ddca3f74dac3be5fa54b75514994df8e92",
+    "SCENE_BANK": "4d83fe7dc05b16501df8adebb78f08e3520aadb6e553289c1dc3ce90ce338a07",
+    "CALIBRATED_PAIRS": "98cf619d6a071296dc0fbddd4de3d7ae266ef65462f4f1318c519abd611ac1c7",
+    "FACTORIAL_SEEDS": "a824d9a3cfbf568af7e5d15186772ae89906f2249271c636f1ff721edc7e813e",
+    "PUBLIC_REWARDS": "afba2aa4957788e6db409c916539882cb5879aab54dbf1553d6ab34b1a92d548",
+    "R1_REFERENCE": "abc73439cd4a72e18362744a293cd9e663a525ac82e9e03386ad7f35f4fa7269",
+    "R1_EXECUTION": "29afb1dddb5fa339779e9953965e7ba4258bb473229b1eaacb8b45f84090918e",
+    "ROLE_CONTROL": "56b5cf6a97dd3b8f954277199a47321bb7bfc359b52cc49e8f69080457a22c05",
+    "ROLE_SUPPORT": "ad31f210f48051c402360a2d67e48c97a704cbfc3669b25109e44dc794feab55", "PATHWAYS": "f5fb982cdad25cf7471feaae2e8ca4374eb44de3107c3a89ebb564ba95258344",
+    "CONTROL_SUPPORT": "0156b1e4df1fe094bc5da24ee246065b19f570866b2438b9f18d6c1760193abb",
+    "ENDING_LOSS": "09cb29a26ddf04474cc12e90d6a996743b2dccb783288ecaa9f30496cc369034",
+    "EQUAL_IMAGES": "d31cf8054d96c21c47401ba65bb5d9221181f6ff58edebe1e512a6582edea967"
+  },
+  "environment": {
+    "libero": "8f1084e3132a39270c3a13ebe37270a43ece2a01", "libero_plus": "4976dc30028e805ff8094b55501d532c48fec182",
+    "plus_assets": "dd2bd61b7d9a6fef1abc52d606e983b41886a149", "mujoco": "3.3.2", "robosuite": "1.4.1", "policy_python": "3.10.19", "pytorch": "2.7.1+cu128",
+    "transformers": "4.57.6", "openwam_transformers": "5.20.2", "hardware": "NVIDIA A100 PCIe 40 GB", "driver": "580.105.08", "policy_dtype": "bfloat16",
+    "suite": "libero_10", "camera": "front", "tracking_offsets": [4, 8], "skipped_initial_intervals": 1
+  },
+  "study_seals": {
+    "third": "84fa717e9a111c119a5c2cbebeec6445da994c2a984c81ad706aa331958c7868", "issued": "c71f1b2111059844e7bdf6385ed9ee0f4131eddec1026cdd6b1cf2eea0da0a2e",
+    "third_analyses": "1117b4fe628c11f76d8d1a74ede59840139d8807d33babb0cc3baf45b8e87a58",
+    "additional_start": "1e1a352a6ed82f5207977648320d09b78d57928621f74c5ea4e9fca05b05e720"
+  },
+  "paired_task_count": 10,
+  "starting_states": {"primary": 30, "third": 30, "fresh": 10},
+  "physical_starts": 40, "episode_count": 1000, "appearances": ["ordinary", "shift"], "perturbations": ["background", "lighting", "viewpoint"],
+  "unit": "pixel at 128 px", "resamples": 10000, "threshold": 2, "seed_schedule": "100000 * (1 + draw) + 2000 * (3 * task + slot)",
+  "fresh_schedule": "200000 + 6000 * task", "human_labels": 0, "generated_goal_labels_verified": 0
+}

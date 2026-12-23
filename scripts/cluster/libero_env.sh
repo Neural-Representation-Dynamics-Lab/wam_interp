@@ -13,8 +13,10 @@ libero_env() {
     # libEGL or libGL. x86_64: the same pins (both exist on conda-forge), untested; the Plus preflight checks it first.
     case "$(uname -m)" in aarch64) MP=linux-aarch64;; x86_64) MP=linux-64;; *) echo "no ImageMagick pin for $(uname -m)"; exit 1;; esac
     curl -LsSf "https://conda.anaconda.org/conda-forge/$MP/micromamba-2.10.0-0.tar.bz2" | tar -xj -C "$SCRATCH" bin/micromamba
+    local -a magick_args=(-c conda-forge --override-channels imagemagick=7.1.2_27 libstdcxx=14 libgcc=14)
+    if [ -n "${CORR2_CLOUD_MAGICK:-}" ]; then magick_args=(-f "$CORR2_CLOUD_MAGICK"); fi
     HOME="$SCRATCH" "$SCRATCH/bin/micromamba" create -q -y --no-rc -r "$SCRATCH/mamba" -p "$SCRATCH/magick" \
-      -c conda-forge --override-channels imagemagick=7.1.2_27 libstdcxx=14 libgcc=14
+      "${magick_args[@]}"
     HOME="$SCRATCH" "$SCRATCH/bin/micromamba" list --no-rc -r "$SCRATCH/mamba" -p "$SCRATCH/magick" > "$RESULTS/magick_list.txt"
     export MAGICK_HOME="$SCRATCH/magick"
     "$UV" pip install -q -e ".[$extra,libero_plus]" pytest Pillow h5py  # libero_plus = libero + wand, scikit-image

@@ -1,6 +1,10 @@
+import sys
+from pathlib import Path
+
 import numpy as np
 
-from gr3 import baselines
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from gr3 import baselines  # noqa: E402
 
 
 def row(at, before, policy="p"):

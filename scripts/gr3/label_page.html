@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Goal labels</title>
+<html lang="en"><head><meta charset="utf-8"><title>Goal labels</title><meta name="claude:search" content="A blinded labeling page: one robot simulator frame and one yes/no question at a time, plus short frame strips where you click the first frame where the answer turns yes. Answers are copied or downloaded as CSV at the end."><meta name="viewport" content="width=device-width">
 <style>
 body{font:16px system-ui,sans-serif;max-width:1100px;margin:24px auto;padding:0 16px;color:#222}
 h1{font-size:20px} .q{font-size:22px;font-weight:600;margin:16px 0}
@@ -15,15 +15,16 @@ the object is missing or distorted, answer <b>Can't tell</b>. Some screens show 
 <b>first</b> frame where the answer is Yes (or Can't tell). Keys: Y, N, C.</p>
 <p>Your name: <input id="who"> <button onclick="begin()">Start</button></p></div>
 <div id="task" hidden><div class="bar" id="bar"></div><div class="q" id="q"></div><div id="view"></div>
-<div id="btns"></div><p class="hint">Answers stay in this page until you download them.</p></div>
-<div id="end" hidden><p>Done. <button onclick="save()">Download answers (CSV)</button></p></div>
+<div id="btns"></div><p class="hint">Answers are kept in this browser until you send them; a reload resumes where you stopped.</p></div>
+<div id="end" hidden><p>Done. <button onclick="save()">Download answers (CSV)</button><button onclick="copy()">Copy answers</button></p>
+<p>If neither works, select all text in the box and send it.</p><textarea id="csv" rows="8" style="width:100%" readonly></textarea></div>
 <script>
 const ITEMS = __ITEMS__;
 let i = 0, who = "", t0 = 0, sel = null; const ans = [];
 function begin(){ who = document.getElementById("who").value.trim(); if(!who) return;
   document.getElementById("start").hidden = true; document.getElementById("task").hidden = false; show(); }
 function show(){
-  if(i >= ITEMS.length){ document.getElementById("task").hidden = true; document.getElementById("end").hidden = false; return; }
+  if(i >= ITEMS.length){ document.getElementById("task").hidden = true; document.getElementById("end").hidden = false; document.getElementById("csv").value = csv(); return; }
   const it = ITEMS[i]; t0 = Date.now(); sel = null;
   document.getElementById("bar").textContent = `${i + 1} / ${ITEMS.length}`;
   document.getElementById("q").textContent = it.q;
@@ -37,10 +38,16 @@ function show(){
     b.innerHTML = `<button onclick="if(sel!==null) rec('first_yes_' + sel)">Next</button><button onclick="rec('none_yes')">No frame is Yes</button><button onclick="rec('cant_tell')">Can't tell</button>`;
   }
 }
-function rec(a){ ans.push([ITEMS[i].id, ITEMS[i].kind, a, Date.now() - t0]); i++; show(); }
+const KEY = "goal-labels-" + ITEMS.length + "-" + ITEMS[0].id + ITEMS[0].q;
+function rec(a){ ans.push([ITEMS[i].id, ITEMS[i].kind, a, Date.now() - t0]); i++;
+  try { localStorage.setItem(KEY, JSON.stringify({who, ans})); } catch(e) {}
+  show(); }
+try { const s = JSON.parse(localStorage.getItem(KEY)); if(s && s.who){ who = s.who; ans.push(...s.ans); i = ans.length;
+  document.getElementById("start").hidden = true; document.getElementById("task").hidden = false; show(); } } catch(e) {}
 document.addEventListener("keydown", e => { if(document.getElementById("task").hidden || ITEMS[i]?.kind !== "frame") return;
   const k = {y: "yes", n: "no", c: "cant_tell"}[e.key.toLowerCase()]; if(k) rec(k); });
-function save(){ const rows = [["labeler","id","kind","answer","ms"], ...ans.map(r => [who, ...r])];
-  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([rows.map(r => r.join(",")).join("\n")], {type: "text/csv"}));
+function csv(){ return [["labeler","id","kind","answer","ms"], ...ans.map(r => [who, ...r])].map(r => r.join(",")).join("\n"); }
+function copy(){ navigator.clipboard.writeText(csv()).catch(() => {}); }
+function save(){ const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv()], {type: "text/csv"}));
   a.download = `goal-labels-${who}.csv`; a.click(); }
 </script></body></html>

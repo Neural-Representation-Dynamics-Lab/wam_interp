@@ -25,6 +25,7 @@ warm-up steps, 32-action chunks, 700 policy steps). Two arms:
 """
 
 import argparse
+import dataclasses
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -308,6 +309,33 @@ class MixPolicy:
         return InferenceResult(actions=actions, metadata=metadata, trace=[])
 
 
+class Tail:
+    """GR4 rollout tails: the episode runs on `n` steps past its first success, the policy still acting; the runner
+    sees success (and a done that comes with success) only then. The goal may be lost in the tail: labels come from the
+    saved states."""
+
+    def __init__(self, recorder, n):
+        self.recorder, self.n, self.since = recorder, n, None
+
+    def reset(self, env, initial_state, **kw):
+        self.since = None
+        return self.recorder.reset(env, initial_state, **kw)
+
+    def step(self, env, action, **kw):
+        r = self.recorder.step(env, action, **kw)
+        if self.since is None:
+            self.since = 0 if r.success else None
+        else:
+            self.since += 1
+        if self.since is None:
+            return r
+        end = self.since >= self.n
+        return dataclasses.replace(r, success=end, done=end or r.done and not r.success)  # other ends (horizon) stay
+
+    def save(self):
+        self.recorder.save()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--arm", choices=("source", "timed", "own"), required=True)
@@ -326,7 +354,10 @@ def main():
     parser.add_argument("--checkpoint", type=Path, required=True)
     parser.add_argument("--dataset-stats", type=Path, help="Fast-WAM only")
     parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--tail", type=int, help="GR4: steps run past the first success (arm source)")
     args = parser.parse_args()
+    if args.tail is not None and (args.arm != "source" or args.tail < 1):
+        parser.error("--tail goes with --arm source and is >= 1")
     if (args.arm == "source") != (args.timing is None) or (args.arm == "timed") != (args.sources_dir is not None):
         parser.error("--timing goes with --arm timed or own, --sources-dir with timed, and only with them")
     if args.arm != "timed" and args.future != "rollout":
@@ -370,6 +401,9 @@ def main():
                     "timing": args.timing, "frames": getattr(policy, "index", None), "condition": "video",
                     "checkpoint": str(args.checkpoint), "starts": sorted(starts)}
         recorder = RolloutRecorder(args.output_dir / "rollouts", args.seed)
+        if args.tail:
+            recorder = Tail(recorder, args.tail)
+            metadata["tail"] = args.tail
         e7.reset_to_initial_state, e7.step_libero = recorder.reset, recorder.step
         protocol = {key: lingbot[key] for key in ("num_steps_wait", "camera_resolution", "replan_steps",
                                                     "action_horizon", "max_steps")}
@@ -415,6 +449,9 @@ def main():
                      resolution=e7.PROTOCOL["camera_resolution"], warmup=e7.PROTOCOL["num_steps_wait"])
         recorder = rescue.RescueRecorder(output_dir / "rollouts", args.seed, policy)
     # evaluate_original looks the reset and step functions up in e7_future_ablation's namespace.
+    if args.tail:
+        recorder = Tail(recorder, args.tail)
+        metadata["tail"] = args.tail
     e7.reset_to_initial_state, e7.step_libero = recorder.reset, recorder.step
     protocol = {**e7.PROTOCOL, "replan_steps": args.replan_steps}
     config = LiberoEvalConfig(task_suite_name="libero_10", seed=args.seed, output_dir=output_dir,

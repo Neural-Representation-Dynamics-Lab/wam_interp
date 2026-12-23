@@ -1,4 +1,4 @@
-"""SEM2a read (tasks/corr2.md): present x future lighting on Fast-WAM IDM. Cells (clip suffix): O0F0 "", O0F1 "_dim",
+"""SEM2a read: present x future lighting on Fast-WAM IDM. Cells (clip suffix): O0F0 "", O0F1 "_dim",
 O1F0 "_odim", O1F1 "_odim_dim". Primaries: Lc = toward(O1F1) - toward(O0F0) and M = mean(O0F1, O1F0) -
 mean(O0F0, O1F1), SESOI 0.05, sem1_read's bootstrap over tasks. Reproduction checks first: E7's used starts, O0F0 toward
 within 0.03 of E7's, O0F1 - O0F0 within 0.03 of SEM1's.

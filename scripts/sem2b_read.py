@@ -1,4 +1,4 @@
-"""SEM2b read (tasks/corr2.md): target presence (N1: T vs O) and arm appearance (N2: a vs c), present x future, on
+"""SEM2b read: target presence (N1: T vs O) and arm appearance (N2: a vs c), present x future, on
 Fast-WAM IDM. Cells (clip suffix): O0F0 "", and per edit x: "_O0F1x", "_O1F0x", "_O1F1x". Primaries per property:
 C = toward(O1F1 edit) - toward(O1F1 control); M = M(edit) - M(control), M(x) = mean(O0F1x, O1F0x) - mean(O0F0, O1F1x).
 SESOI 0.05, sem1_read's bootstrap over tasks. Reproduction check first: E7's used starts, O0F0 toward within 0.03.

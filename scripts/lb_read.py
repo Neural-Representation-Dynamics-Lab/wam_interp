@@ -1,4 +1,4 @@
-"""LB1 read (tasks/corr2.md): LingBot-VA under E7's scripted futures (lb_scripted.py).
+"""LB1 read: LingBot-VA under E7's scripted futures (lb_scripted.py).
 
 Per used start, follow_X = [shift(B_X) - shift(A_X)] / [scripted shift(B) - scripted shift(A)], the mean over action
 seeds: the share of the scripted runs' own 12-step separation along the pair axis that the 12 executed controls

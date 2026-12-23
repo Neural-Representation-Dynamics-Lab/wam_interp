@@ -1,4 +1,4 @@
-"""CL1 read (tasks/corr2.md): task success and pace under normal vs early futures, replanning every 10 or 32 steps.
+"""CL1 read: task success and pace under normal vs early futures, replanning every 10 or 32 steps.
 
 Arms (cl_timing.py --arm timed, one seed): N10 / E10 = normal / early clip, replan 10; N32 / E32 = the same, replan 32.
 Unit: a start (task, initial state) that every arm ran; arms are paired on the start and its episode seed. Per start:

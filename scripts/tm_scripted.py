@@ -1,4 +1,4 @@
-"""TM1 (tasks/corr2.md): does LingBot-VA read when the scripted future gets there, or only how far it goes?
+"""TM1: does LingBot-VA read when the scripted future gets there, or only how far it goes?
 
 Per E7 ID start and action seed, LingBot-VA's first chunk (12 controls, open loop) under three clips of the same
 scripted run that all end on its step-12 frame (same distance shown) but arrive at different times:

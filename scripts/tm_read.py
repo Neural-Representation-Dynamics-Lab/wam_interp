@@ -1,4 +1,4 @@
-"""TM1 / TM2 read (tasks/corr2.md): a chunk of H control steps under timing-shifted scripted futures (TM1: LingBot-VA,
+"""TM1 / TM2 read: a chunk of H control steps under timing-shifted scripted futures (TM1: LingBot-VA,
 tm_scripted.py, H = 12; TM2: Fast-WAM IDM, sem1_scripted_edits.py --timing, H = 32). H is read from the rows.
 
 Per used start, the executed separation at control step t for clip X: sep_X(t) = mean over action seeds of

@@ -1,4 +1,4 @@
-"""Render-only scene edits at the native camera-sensor call (SEM2b, tasks/corr2.md).
+"""Render-only scene edits at the native camera-sensor call (SEM2b).
 
 At every agentview / wrist render this records the native image, segmentation masks of the robot and of each named
 object, and the same frame rendered with each object hidden (its geoms moved to a render group the camera skips).

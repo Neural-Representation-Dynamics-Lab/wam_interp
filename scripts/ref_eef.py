@@ -1,4 +1,4 @@
-"""How far E7's scripted runs have moved at each control step (tasks/corr2.md "REF1"): no model, physics only.
+"""How far E7's scripted runs have moved at each control step (REF1): no model, physics only.
 
 Per E7 ID start, both scripted approaches are rendered as E7 renders them; the end-effector shift along the pair
 axis (object A -> object B, tabletop) is recorded at control steps 0-32. The slowed clips show the run at an earlier

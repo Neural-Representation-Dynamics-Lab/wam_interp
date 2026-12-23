@@ -1,4 +1,4 @@
-"""SEM1 (tasks/corr2.md): Fast-WAM IDM under E7's scripted futures, slowed down or dimmed.
+"""SEM1: Fast-WAM IDM under E7's scripted futures, slowed down or dimmed.
 
 Per start and action seed, one 32-control chunk from the same restored state under: the native future; E7's
 scripted approaches to the pair's first and second object (A, B); the same approaches at half speed (frames at
@@ -6,17 +6,17 @@ control steps 0, 2, ..., 16 instead of 0, 4, ..., 32); and dimmed (frames 1-8 x 
 checks and the measure are E7's (scripts/e7_scripted_future.py), on its ID starts. Writes OUT/rows.json and
 OUT/<start>/seed_<k>.npz; read with sem1_read.py.
 
---sem2a (SEM2a, tasks/corr2.md) drops the half-speed clips and also runs every chunk under a dimmed observation (the policy's image x 0.5): native
+--sem2a (SEM2a) drops the half-speed clips and also runs every chunk under a dimmed observation (the policy's image x 0.5): native
 ("native_odim"), the normal clip ("<label>_odim") and the dimmed clip ("<label>_odim_dim"), each with frame 0 = the
 dimmed observation; and saves each clip's encoded future (<name>_future). Read with sem2a_read.py.
 
---sem2b (SEM2b, tasks/corr2.md) also drops the half-speed clips and replays each scripted run with render-only edits
+--sem2b (SEM2b) also drops the half-speed clips and replays each scripted run with render-only edits
 (src/experiments/simulator_edits.py): the target (T) or other (O) pair object removed, or the arm (a) or an equal-area
 scene patch (c) tinted. Per label and edit x: <label>_O0F1x (edited future), _O1F0x (edited present, fresh anchor),
 _O1F1x (both), plus native_<present> under each edited present. Saves edit sizes per start (edits.json). Read with
 sem2b_read.py.
 
---timing (TM2, tasks/corr2.md) drops the half-speed and dimmed clips and runs TM1's timing clips of each scripted run
+--timing (TM2) drops the half-speed and dimmed clips and runs TM1's timing clips of each scripted run
 (timing(): normal, "_early" there by the middle frame, "_late" moving from the frame after it; all end on the last
 frame), and records the end-effector shift along the pair axis after every control step (axis_m). Read with tm_read.py.
 

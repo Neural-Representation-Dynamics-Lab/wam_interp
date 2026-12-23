@@ -1,4 +1,4 @@
-"""CL1 (tasks/corr2.md): does a future that runs ahead of the robot change Fast-WAM's task success over many chunks?
+"""CL1: does a future that runs ahead of the robot change Fast-WAM's task success over many chunks?
 
 Closed loop on the ten original libero_10 tasks, initial states 0-4, with E7's protocol (LIBERO-Plus install, 30
 warm-up steps, 32-action chunks, 700 policy steps). Two arms:

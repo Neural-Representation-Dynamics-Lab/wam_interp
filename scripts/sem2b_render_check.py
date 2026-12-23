@@ -1,4 +1,4 @@
-"""SEM2b render checks (tasks/corr2.md): replay E7's scripted runs with the render-only edits, without the model.
+"""SEM2b render checks: replay E7's scripted runs with the render-only edits, without the model.
 
   python scripts/sem2b_render_check.py OUT [--sheets 3]   -> OUT/<start>/edits.json, OUT/<start>/sheet.png, OUT/gates.json
   python scripts/sem2b_render_check.py OUT --gates-only   -> OUT/gates.json from existing edits.json (e.g. a GPU run's)

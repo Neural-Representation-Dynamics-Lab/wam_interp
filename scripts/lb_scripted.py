@@ -1,4 +1,4 @@
-"""LB1 (tasks/corr2.md): LingBot-VA's first chunk under E7's scripted futures, with SEM1/SEM2a's edits.
+"""LB1: LingBot-VA's first chunk under E7's scripted futures, with SEM1/SEM2a's edits.
 
 Per E7 ID start and action seed, LingBot-VA predicts its first chunk (12 controls) from the start, and the 12
 controls run from that state, under: its own imagined video (native); E7's scripted approach to each pair object

@@ -1,0 +1,46 @@
+# Analysis choices before scoring the two held panels
+
+The [initial protocol](PROTOCOL.md) fixed the question, allocation and outcomes before training. This supplement sets the comparisons after looking at development data. It does not turn the earlier replication panel into an unseen test. No fitted function gets the evaluation clock or episode outcome.
+
+## Panels
+
+Evaluate the 200 prior replication attempts and 300 newly selected attempts separately. The latter use the last three positions of the original task-specific hash ordering of states 35–49. These are new physical starts on familiar tasks. Each has an ordinary view and a matched variant. Try camera, texture and lighting in rotation, falling back to a new camera when a category is exhausted. Exclude prior starts and prior visual settings, including reserved augmentation and E7 settings. The assignment receipt is `20896e45440f6fda42f22f3497c2e6bb9a6f1f51f8339fa8f933ecca0146b635`. Do not substitute a failed attempt or variant.
+
+## Comparisons
+
+For each training arm average its three independently seeded logit vectors, then take the minimum over required questions. Use strict positivity throughout. Report member results too. For the original v23 use clipped logits minus its fixed offsets. Hardq uses its native Yes minus No margin, one retrained seed. Compare on the identical question images. A two-frame reader gets the frame four commands earlier as well. It does not see the other member of an adjacent evaluation pair.
+
+The main physical-supervision comparison is the joint arm against the matched one-frame RGB arm. Also compare physical alone and crop alone against RGB, ordering against the joint arm, history against ordering and against the matched history RGB control. For the combined reader average logits for the joint, ordering and history arms with equal weight per arm. Compare to RGB and hardq. Capacity and initialization controls and later development ideas remain exploratory. Report differences in exact transitions with a stratified paired bootstrap over physical starts, preserving all policies and views. Give ordinary two-sided 95% intervals using 10,000 draws. These are descriptive pointwise intervals for the fitted readers, conditional on the ten tasks. Do not infer independent replications from policy, view or seed counts.
+
+## Two calibration questions
+
+1. Can we read the first successful moment? Keep zero as the main decision. Also set a single optimized cutoff on development, maximizing exact pairs, then minimizing episodes with an earlier alarm, then false positives on timeouts. Prefer a cutoff nearest zero on ties. Count unanswered pairs against total support. A separate selective rule raises the positive threshold to allow at most 2% of the combined development T−1 and timeout negatives to trigger, and lowers the negative cutoff until at most 5% of successes are incorrectly dismissed. Its middle region means abstain. These are development choices with no guarantee of out-of-sample precision.
+2. Can we read individual requirements in a typical chunk? For the combined reader, fit a separate selective rule per question on all scheduled +8 development observations. Take the stricter positive and negative limits across real and codec reconstruction streams. Compare frozen calls on both and describe generated-image answers at that same time against execution only. A missing class in either calibration source disables automatic calls for that question. An unanswered requirement defers the whole conjunction. No task-specific thresholds enter the main transition comparison.
+
+For both settings report positive and negative coverage, balanced accuracy among answered observations and false positives among answered negatives. Keep the earlier diagnostic floors of 80% coverage in each class, 85% balanced accuracy, at most 2% false positives and at least 50 answered negatives. Score aggregate screens, report support by policy and domain, and separately count question × policy × domain cells clearing both real and reconstruction checks. Sparse strata stay unresolved. Windows are clustered within episodes. Passing pooled checks would not validate a policy, domain, rare event, imagined video, or E12 bucket.
+
+Count first alarms before T over all available scheduled +8 and T−4 through T−1 photographs once each. A stricter success must fire at T without any earlier observed alarm. This is a sampled clock. It cannot establish that the reader was silent between observations. Keep performance on both successful and timeout endings. The clock for a matched forecast is the same +8 execution, never the eventual outcome.
+
+## Additional development-driven checks
+
+Development showed few positive answers to some questions and many unchanged requirements. In a separate comparison set one cutoff across questions per reader, high enough to restrict false positives to 1% of negative +8 observations on each development stream. Give every observation an answer. Count errors separately where a requirement did and did not change over the eight commands. The carry-forward control gets the simulator answer at the start of the window. No visual reader gets that answer.
+
+Separate first crossings by the type of constraint that failed one command earlier. When only spatial limits fail, group by the largest violation in millimeters, up to 2, above 2 through 10, or above 10. Keep contacts, joint or switch limits, and mixed violations separate. These groups are confounded with task and action. They describe failure modes.
+
+Test three controls prompted by the first development seed. Remove the auxiliary losses while retaining network capacity, remove pretraining, or constrain the decision to the worst predicted physical margin. Separately shift training toward regularly scheduled observations. Keep the main three-arm ensemble unchanged. Every comparison uses the same assignment and the same evaluation code.
+
+Also compare RGB and ordering with 224-pixel inputs, retaining the source image resolution limit (LingBot-VA supplies 128 pixels). In the 224-pixel ordering model pool the feature map to the existing 16 × 16 heatmap grid. Compare predicted box centers and signed constraints with a fixed training median per visual question. Use both the regular +8 and the adjacent crossing samples. Report center error per visible coordinate in 128-pixel display units. A projected envelope can overlap an occluder. Report contact sign errors separately from continuous distances.
+
+Reproduce the earlier three-network RGB vote as an endpoint-only historical reference. It shares the opening anchor, T−8 and T−4 across the two decisions. The fixed contextual frames make its inputs different from the single-image v23 baseline and from the t−4 change control. Its endpoint numbers therefore appear separately.
+
+After the initial development comparison, add paired intervals for center error and break down exact transitions by mean object-center error over the changing requirements at T−1 and T. Use up to two pixels per coordinate, more than two through four, more than four, and missing when the projected box has zero area on either image. This breakdown uses the true change for stratification only. It cannot be used to decide when the reader is trustworthy on an unlabeled forecast.
+
+Run PR 56's metric functions independently on the same chronologically sorted real observations. Require exact agreement on the four transition cells for every reader. Also report upstream per-question balanced accuracy, near-negative alarms and change F1. The clock is sparse between scheduled and terminal observations. The upstream tolerance metric checks available frames two through five commands before success, so count which endings also have T−5. Do not compare its denominator or change F1 directly with a denser rendering protocol.
+
+## Qwen training variability
+
+The main all-stream hardq reader stays at seed 0. For a separate check before scoring either held panel, fit seeds 1 and 2 with the same training data, step count and recipe. Compare the unadapted base, all three individual fits and the arithmetic mean of their margins at the native zero threshold. Re-score them in identical shuffled batches of eight on the final five real images of every held attempt, including timeouts. Report the effect of re-batching seed 0. Restrict the earlier-alarm metric in this supplement to T−4 through T−1. Compare the three-seed Qwen average with the three-seed RGB and joint arms. These controls cannot change the primary committee or its cutoffs.
+
+## Which questions remain candidates?
+
+Separately summarize each of the 17 wordings, pooling tasks only when they use the same output head. Keep the two rules separate. A repeatable candidate must pass the existing execution and reconstruction screens on development, the prior replication and the new panel. Also show how often it answers correctly when the corresponding executed requirement has actually changed since the replan. Count deferrals as missed opportunities on that denominator. Report the number of distinct contributing starts. The task × requirement × policy × appearance check remains separate. A pooled screen is descriptive and cannot authorize labels on unobserved forecast content.

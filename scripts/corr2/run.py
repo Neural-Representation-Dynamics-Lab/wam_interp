@@ -237,6 +237,11 @@ def bucket_result(S, ms, keep, per):
             "traj_ade_by_bucket": tb}
 
 
+def passing_questions(overall, group):
+    """Questions validated both suite-wide and within the episode's group."""
+    return {q for q, result in group.items() if result["pass"] and overall[q]["pass"]}
+
+
 def analyze(eps, ms, classes, labels):
     """Result dict per suite (ID and OOD never pooled, V12), the manual page and its key."""
     for e in eps:
@@ -255,7 +260,7 @@ def analyze(eps, ms, classes, labels):
         groups = {"all": S} | {f: [e for e in S if e.factor == f] for f in sorted({e.factor for e in S if e.ood})}
         vg = {g: goal.vlm_gate(G, ms) for g, G in groups.items()}
         for e in S:
-            keep[e.stem] = {q for q, r in vg["all"].items() if r["pass"] and (not e.ood or vg[e.factor][q]["pass"])}
+            keep[e.stem] = passing_questions(vg["all"], vg[e.factor] if e.ood else vg["all"])
         tr, per = traj_result(S, ms, keep)
         res["suites"][s] = {
             "n_episodes": len(S), "n_clusters": len({e.cluster for e in S}),

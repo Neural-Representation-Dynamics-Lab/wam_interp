@@ -5,6 +5,7 @@ backend or resize/normalize observations for a particular model.
 """
 
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -207,6 +208,30 @@ def initial_states_for_task(task_suite: Any, task_id: int):
     return torch.load(path, weights_only=False)
 
 
+@lru_cache(maxsize=1)
+def _native_data_copy():
+    import ctypes
+    import os
+
+    import mujoco
+
+    # The 3.3.2 wheel exports mj_copyData in its C library without a Python binding.
+    library = Path(mujoco.__file__).with_name("mujoco.dll") if os.name == "nt" else mujoco._functions.__file__
+    copy_data = ctypes.CDLL(str(library)).mj_copyData
+    copy_data.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p]
+    copy_data.restype = ctypes.c_void_p
+    return copy_data
+
+
+def _copy_sim_data(dest, model, src):
+    import mujoco
+
+    if hasattr(mujoco, "mj_copyData"):
+        mujoco.mj_copyData(dest, model, src)
+    else:
+        _native_data_copy()(dest._address, model._address, src._address)
+
+
 def snapshot_state(env: Any):
     """Exact simulator state: a full MjData copy plus the state robosuite keeps outside MuJoCo (gripper action,
     controller goals, step counters, observable timers). Physics and rendering resume identically after
@@ -219,7 +244,7 @@ def snapshot_state(env: Any):
     inner = env.env
     model, data = inner.sim.model._model, inner.sim.data._data
     saved = mujoco.MjData(model)
-    mujoco.mj_copyData(saved, model, data)
+    _copy_sim_data(saved, model, data)
     objs = [inner, *inner.robots, *[r.controller for r in inner.robots], *[r.gripper for r in inner.robots],
             *inner._observables.values()]
     keep = (np.ndarray, np.generic, int, float, bool)
@@ -229,11 +254,9 @@ def snapshot_state(env: Any):
 def restore_state(env: Any, snapshot) -> None:
     import copy
 
-    import mujoco
-
     inner = env.env
     saved, attrs = snapshot
-    mujoco.mj_copyData(inner.sim.data._data, inner.sim.model._model, saved)
+    _copy_sim_data(inner.sim.data._data, inner.sim.model._model, saved)
     for obj, values in attrs:
         for key, value in values.items():
             setattr(obj, key, copy.deepcopy(value))

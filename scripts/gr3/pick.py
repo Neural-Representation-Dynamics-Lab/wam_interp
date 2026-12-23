@@ -15,3 +15,9 @@ def steps(P):
     near = [np.arange(c - BEFORE, c + AFTER + 1) for c in changes(P)]
     s = np.concatenate([np.arange(0, last + 1, FAR), [last - 1, last], *near])
     return np.unique(np.clip(s, 0, last))
+
+
+def tail(P, st, every):
+    """GR4a: steps st plus every `every`-th step from the first step where every conjunct holds to the end (st if never)."""
+    done = np.flatnonzero(P.all(1))
+    return st if not len(done) else np.union1d(st, np.arange(done[0], len(P), every))

@@ -1,0 +1,37 @@
+E1/E3 smoke test, 2026-12-23 14:32:38 UTC
+PASS  edits change only what they should: 14 of 15 starts usable, tasks without a usable start: none, problems: none
+      the scripted arm ends 2.9-3.1 cm further when the target is moved 3 cm
+PASS  Fast-WAM: the same call twice gives the same actions (32/32), putting its own video back changes nothing (32/32)
+PASS  Fast-WAM follows a scripted reach: 0.774 [0.746, 0.806] on 32 starts (known 0.77 +- 0.05)
+      start by start against the E7 run: 0.06 cm apart on average, at most 0.21 cm
+      clip start against the observation: at most 0; seconds per call: 0.66; GPU memory: 25 GB
+PASS  Fast-WAM: all cells wired correctly (clip start against the live view: at most 0 where the scenes match, at least 0.562 where they differ)
+      t0_s0: shown 3.0 cm sideways, did 1.9 (target alone -0.1, arm alone 1.9); mean path change: distractor 0.08, table 0.13, wall 0.12, light 0.37
+      t0_s0: change in its video latents: T0A1 0.438, T1A0 0.167, T1A1 0.423, distractor 0.220, light 0.263, table 0.212, wall 0.088
+      t4_s0: shown 3.0 cm sideways, did 1.7 (target alone -0.5, arm alone 2.2); mean path change: distractor 0.09, table 0.16, wall 0.07, light 0.51
+      t4_s0: change in its video latents: T0A1 0.463, T1A0 0.312, T1A1 0.404, distractor 0.095, light 0.286, table 0.225, wall 0.091
+PASS  Fast-WAM solves 50 of 50 normal episodes (needs 45)
+      30 s per episode on average (19 s of it the model), 238 steps
+PASS  LingBot-VA: the same call twice gives the same actions (32/32), putting its own video back changes nothing (38/38)
+PASS  LingBot-VA follows a scripted reach: 0.814 [0.790, 0.832] on 32 starts (known 0.81 +- 0.05)
+      over two chunks in a row (28 steps): 0.98 on 6 starts
+      clip start against the observation: at most 0; seconds per call: 3.71; GPU memory: 25 GB
+PASS  LingBot-VA: all cells wired correctly (clip start against the live view: at most 0 where the scenes match, at least 0.514 where they differ)
+      t0_s0: shown 3.1 cm sideways, did 2.3 (target alone 0.1, arm alone 2.2); mean path change: distractor 0.04, table 0.15, wall 0.06, light 0.16
+      t0_s0: change in its video latents: T0A1 0.380, T1A0 0.172, T1A1 0.371, distractor 0.217, light 0.272, table 0.228, wall 0.096
+      t4_s0: shown 3.1 cm sideways, did 2.3 (target alone -0.2, arm alone 2.5); mean path change: distractor 0.08, table 0.08, wall 0.10, light 0.11
+      t4_s0: change in its video latents: T0A1 0.404, T1A0 0.292, T1A1 0.353, distractor 0.082, light 0.294, table 0.239, wall 0.097
+PASS  LingBot-VA solves 10 of 10 normal episodes (needs 8)
+      162 s per episode on average (125 s of it the model), 252 steps
+PASS  OpenWAM: the same call twice gives the same actions (32/32), putting its own video back changes nothing (32/32)
+PASS  OpenWAM follows a scripted reach: 0.956 [0.933, 0.976] on 32 starts (needs at least 0.60 and an interval above 0.50)
+      clip start against the observation: at most 0.0786; seconds per call: 0.76; GPU memory: 25 GB
+PASS  OpenWAM: all cells wired correctly (clip start against the live view: at most 0.0469 where the scenes match, at least 0.59 where they differ)
+      t0_s0: shown 3.0 cm sideways, did 1.8 (target alone -0.2, arm alone 2.0); mean path change: distractor 0.06, table 0.15, wall 0.03, light 0.14
+      t0_s0: change in its video latents: T0A1 0.314, T1A0 0.121, T1A1 0.309, distractor 0.167, light 0.239, table 0.188, wall 0.103
+      t4_s0: shown 3.0 cm sideways, did 1.2 (target alone -0.6, arm alone 1.8); mean path change: distractor 0.15, table 0.16, wall 0.05, light 0.23
+      t4_s0: change in its video latents: T0A1 0.335, T1A0 0.223, T1A1 0.326, distractor 0.109, light 0.250, table 0.198, wall 0.105
+      OpenWAM solves 10 of 10 normal episodes (for information)
+      31 s per episode on average (20 s of it the model), 247 steps
+      job minutes: gate-fastwam 10, gate-openwam 11, cells-fastwam 3, cells-openwam 4, cells-lingbot_va 7, gate-lingbot_va 23, baseline-fastwam 11, baseline-openwam 5, baseline-lingbot_va 14
+SMOKE TEST: PASS

@@ -86,8 +86,8 @@ What each normal view gains over `both_shifted`, in points:
 
 ## What it does not show
 
-- In the mixed conditions the look jumps between the live view and the video. A small gain can therefore hide a larger one. A follow-up with the same motion in both looks
-  comes separately.
+- In the mixed conditions the look jumps between the live view and the video. A small gain can therefore hide a larger one.
+  [Experiment 8](../8_same_motion) repeats this with the same motion in both looks.
 - There are only 20 scenes per kind of change, so the rows per kind are uncertain.
 - LIBERO-Plus ends each instruction in the name of the variant ("... light 12"). It is the same in all four conditions, so `both_normal` is not quite the original task.
 

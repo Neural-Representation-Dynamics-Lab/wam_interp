@@ -1,6 +1,6 @@
-"""Parts 3 and 4: what they consist of, how far they are, and their report.
+"""Parts 3 to 6: what they consist of, how far they are, and their report.
 
-    python -m e1e3.more                     how far everything is, and the results so far (more_report.txt)
+    python -m e1e3.more                     how far everything is, and the results so far (part7_report.txt)
     python -m e1e3.more scenes --jobs 16    look over the scenes of the "views" stage, on the CPU
 """
 import argparse
@@ -17,15 +17,24 @@ from .stages import NAMES, WORKERS, models
 from .views import NORMAL, note_path, open_pair, rows_of
 
 TITLES = {"late": "1  target, closer to the grasp", "views": "2  normal view for one side",
-          "partchunk": "3a arm or objects, one chunk", "parts": "3b arm or objects, episodes"}
+          "partchunk": "3a arm or objects, one chunk", "parts": "3b arm or objects, episodes",
+          "scripted": "4  same motion, both looks", "rest": "4  same motion, both looks",
+          "bright": "5  only the brightness"}
 # Seconds of one worker per unit, for the first estimate; measured times replace them.
 GUESS = {"late": {"fastwam": 60, "lingbot_va": 320, "openwam": 80}, "views": {"fastwam": 75, "lingbot_va": 330, "openwam": 90},
-         "partchunk": {"fastwam": 40, "lingbot_va": 230, "openwam": 50}, "parts": {"fastwam": 180, "lingbot_va": 620, "openwam": 170}}
+         "partchunk": {"fastwam": 40, "lingbot_va": 230, "openwam": 50}, "parts": {"fastwam": 180, "lingbot_va": 620, "openwam": 170},
+         "scripted": {"fastwam": 200, "openwam": 190},
+         "rest": {"lingbot_va": 500, "fastwam": 160, "openwam": 185}, "bright": {"fastwam": 160}}
 # How many GPUs may work on a stage at once when there are eight. Every share loads the model once.
 SHARES = {"late": {"lingbot_va": 4, "openwam": 2, "fastwam": 2}, "views": {"fastwam": 8, "openwam": 8, "lingbot_va": 8},
-          "partchunk": {"lingbot_va": 4, "openwam": 2, "fastwam": 2}, "parts": {"fastwam": 8, "openwam": 8, "lingbot_va": 8}}
+          "partchunk": {"lingbot_va": 4, "openwam": 2, "fastwam": 2}, "parts": {"fastwam": 8, "openwam": 8, "lingbot_va": 8},
+          "scripted": {"fastwam": 8, "openwam": 8}, "rest": {"lingbot_va": 8, "fastwam": 8, "openwam": 8}, "bright": {"fastwam": 8}}
 ORDER = {"late": ("lingbot_va", "openwam", "fastwam"), "views": ("fastwam", "openwam", "lingbot_va"),
-         "partchunk": ("lingbot_va", "openwam", "fastwam"), "parts": ("fastwam", "openwam", "lingbot_va")}
+         "partchunk": ("lingbot_va", "openwam", "fastwam"), "parts": ("fastwam", "openwam", "lingbot_va"), "scripted": ("fastwam", "openwam"),
+         "rest": ("lingbot_va", "fastwam", "openwam"), "bright": ("fastwam",)}
+
+
+PAIRS = ("views", "scripted", "rest", "bright")  # these open every scene together with its normal twin
 
 
 def stages():
@@ -38,9 +47,9 @@ def stages():
 
 def units(proto, stage, model):
     """Result files of a stage for a model."""
-    from . import late, partchunk, parts, views
+    from . import bright, late, partchunk, parts, rest, scripted, views
 
-    module = {"late": late, "views": views, "partchunk": partchunk, "parts": parts}[stage]
+    module = {"late": late, "views": views, "partchunk": partchunk, "parts": parts, "scripted": scripted, "rest": rest, "bright": bright}[stage]
     names = module.names_of(proto, model) if stage in ("late", "partchunk") else [n for n, _, _ in module.episodes_of(proto, model)]
     return [WORK / "results" / stage / model / f"{n}.json" for n in names]
 
@@ -49,7 +58,7 @@ def progress(proto):
     """[(stage, model, total, done, failed, seconds per unit)]"""
     out = []
     for stage in stages():
-        for model in models():
+        for model in [m for m in models() if m in ORDER[stage]]:
             files = units(proto, stage, model)
             done = [f for f in files if f.exists()]
             times = [row.get("total_seconds") or row.get("seconds") for f in sorted(
@@ -72,7 +81,7 @@ def jobs(gpus):
     proto, chosen, out = protocol(), models(), []
     python = lambda model: "openwam" if model == "openwam" else "main"
     left = {(s, m): any(not f.exists() for f in units(proto, s, m)) for s in stages() for m in chosen}
-    if any(left[s, m] for s, m in left if s == "views"):
+    if any(left[s, m] for s, m in left if s in PAIRS):
         out.append(Job("scenes-views", "main", ["e1e3.more", "scenes", "--jobs", os.environ.get("JOBS", "16")], hours=4,
                        gpu=False, tries=2))
     for stage in stages():  # one start or some short episodes of everything, before the long stages
@@ -80,7 +89,7 @@ def jobs(gpus):
             path = report_path(stage, model)
             if not (path.exists() and json.loads(path.read_text())["passed"]):
                 out.append(Job(f"check-{stage}-{model}", python(model), ["e1e3.morecheck", "--stage", stage, "--model", model],
-                               tries=2, hours=3, after=("scenes-views?",) if stage == "views" else ()))
+                               tries=2, hours=3, after=("scenes-views?",) if stage in PAIRS else ()))
     for stage in stages():
         for model in [m for m in ORDER[stage] if m in chosen and left[stage, m]]:
             for k in range(min(SHARES[stage][model], max(len(gpus), 1))):
@@ -156,9 +165,9 @@ def scenes(jobs_wanted):
 def report():
     from .fullreport import last_words
     from .morecheck import report_path
-    from .moreresults import read, text_of
+    from .brightresults import bright, text_of
 
-    proto, lines = protocol(), [f"E1/E3 parts 3 and 4, {time.strftime('%F %T %Z')}"]
+    proto, lines = protocol(), [f"E1/E3 part 7, {time.strftime('%F %T %Z')}"]
     rows = progress(proto)
     for stage, model, total, done, bad, _ in rows:
         lines.append(f"{'DONE' if done == total else '    '}  {TITLES[stage]:32s} {NAMES[model]:11s} {done:5d} of {total}"
@@ -169,7 +178,7 @@ def report():
         lines.append(f"      about {left:.0f} GPU-hours left: {left / gpus:.1f} hours on {gpus} GPUs, ready around "
                      f"{time.strftime('%a %d %b, %H:%M %Z', time.localtime(time.time() + 3600 * left / gpus))}")
     for stage in stages():
-        for model in models():
+        for model in [m for m in models() if m in ORDER[stage]]:
             path = report_path(stage, model)
             if not path.exists():
                 lines.append(f"      check of {NAMES[model]}, {stage}: not done yet")
@@ -185,25 +194,25 @@ def report():
                      f"{1000 * most['metres']:.2g} mm and {100 * most['pixels']:.2g}% of the pixels apart, tables and walls at most "
                      f"{1000 * most['still']:.2g} mm" + (f", built differently: {odd}" if odd else ""))
         lines += [f"      scene v{n['variant']}: {n['error']}" for n in broken[:5]]
-    states = WORK / "results" / "more_jobs.json"
+    states = WORK / "results" / "part7_jobs.json"
     if states.exists():
         for name, job in json.loads(states.read_text()).items():
             if job["state"] != "ok":
                 lines.append(f"      job {name}: {job['state']}{last_words(name)}")
-    failed = sorted(p for s in TITLES for p in (WORK / "results" / s).glob("**/*.failed") if not p.with_suffix(".json").exists())
+    failed = sorted(p for s in stages() for p in (WORK / "results" / s).glob("**/*.failed") if not p.with_suffix(".json").exists())
     for path in failed[:10]:
         lines.append(f"      failed: {path.relative_to(WORK)}: {path.read_text().strip().splitlines()[-1][:200]}")
     if len(failed) > 10:
         lines.append(f"      and {len(failed) - 10} more")
     try:
-        out = read(WORK / "results")
-        write_json(WORK / "results" / "more_summary.json", out)
-        lines += [""] + [line for model, tables in out.items() for line in text_of(model, tables)] + [""]
+        out = {m: t for m in models() if m in ORDER["bright"] and (t := bright(WORK / "results", m))}
+        write_json(WORK / "results" / "part7_summary.json", out)
+        lines += [""] + [line for m, t in out.items() for line in (f"=== {NAMES[m]}", *text_of(t))] + [""]
     except Exception as error:  # the numbers can be made later from the zip
         lines.append(f"      the tables could not be made here: {type(error).__name__}: {error}")
-    lines.append("PARTS 3 AND 4: COMPLETE" if complete else "PARTS 3 AND 4: NOT FINISHED")
+    lines.append("PART 7: COMPLETE" if complete else "PART 7: NOT FINISHED")
     text = "\n".join(lines)
-    (WORK / "more_report.txt").write_text(text + "\n")
+    (WORK / "part7_report.txt").write_text(text + "\n")
     print(text)
     raise SystemExit(0 if complete else 1)
 

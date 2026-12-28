@@ -25,7 +25,7 @@ def protocol():
         for stage, lists in proto["full"]["extra"].items():
             for model, names in lists.items():
                 proto["full"][stage][model] = proto["full"][stage][model] + names
-    proto["more"] = json.loads((ROOT / "more.json").read_text())  # parts 3 and 4
+    proto["more"] = json.loads((ROOT / "more.json").read_text())  # parts 3 to 6
     few = int(os.environ.get("E1E3_TINY", 0))
     return shortened(proto, few) if few > 1 else proto
 

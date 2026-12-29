@@ -12,11 +12,12 @@ ZIPS = {
         "results/gate/**/*.npz", "results/**/*.failed", "scenes/success/*.json", "scenes/**/*.jpg", "scenes/**/*.failed",
         "logs/*.log", "*_report.txt"),
     "e1e3_paths.zip": tuple(f"results/{x}/**/*.npz" for x in ("cells_more", "baseline", "competence", "success", "check"))}
-MORE = {  # parts 3 and 4
-    "e1e3_part4_results.zip": (
-        "results/late/**/*", "results/views/**/*.json", "results/partchunk/**/*", "results/parts/**/*.json", "results/check3/*.json",
-        "results/more_*.json", "results/machine.json", "scenes/views/*", "logs/*.log", "more_report.txt"),
-    "e1e3_part4_paths.zip": ("results/views/**/*.npz", "results/parts/**/*.npz", "results/late_more/**/*.npz")}
+MORE = {  # part 7
+    "e1e3_part7_results.zip": (
+        "results/bright/**/*.json", "results/bright/**/*.failed", "results/check3/bright*.json", "results/check3/bright/**/*",
+        "results/part7_*.json", "scenes/views/*", "logs/*bright*.log", "logs/run.log", "logs/machine.log", "logs/gpu.log",
+        "logs/tests7*.log", "logs/part7_report.log", "part7_report.txt"),
+    "e1e3_part7_paths.zip": ("results/bright/**/*.npz",)}
 LOG_LIMIT = 200_000  # characters kept from the end of a long log
 
 

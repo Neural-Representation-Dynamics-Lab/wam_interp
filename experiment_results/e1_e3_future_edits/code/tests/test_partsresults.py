@@ -75,8 +75,8 @@ def test_one_chunk_table(tmp_path):
 def test_plan(tmp_path, monkeypatch):
     for module in (more, stages, late, views, morecheck, partchunk, parts):
         monkeypatch.setattr(module, "WORK", tmp_path)
-    for key in ("STAGES", "MODELS"):
-        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv("STAGES", "late views partchunk parts")  # as in part 4
+    monkeypatch.delenv("MODELS", raising=False)
     proto = protocol()
     for model in stages.NAMES:
         for name in proto["more"]["partchunk"]["starts"][model][:3]:

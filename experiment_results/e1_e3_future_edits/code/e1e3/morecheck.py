@@ -1,4 +1,4 @@
-"""Before a long stage of parts 3 and 4 starts for a model: does it do what it should on the real weights? If something fails
+"""Before a long stage of parts 3 to 6 starts for a model: does it do what it should on the real weights? If something fails
 here, only this stage of this model is held back.
 
     python -m e1e3.morecheck --stage late --model fastwam
@@ -10,7 +10,7 @@ import time
 
 import numpy as np
 
-from . import late, partchunk, parts, success, views
+from . import bright, late, partchunk, parts, scripted, success, views
 from .clips import open_scene
 from .closedloop import SETTINGS, episode, episode_seed, native
 from .common import WORK, protocol, write_json
@@ -169,7 +169,94 @@ def check_parts(policy, proto, tasks):
     return checks
 
 
-CHECKS = {"late": check_late, "views": check_views, "partchunk": check_partchunk, "parts": check_parts}
+def check_scripted(policy, proto, tasks, stage="scripted"):
+    """Two calls under every condition, one scene per kind of change. The motion must be the same in all four, the two looks
+    must differ, and with the normal look on both sides the policy must act as in the original scene."""
+    plus, checks, limit = variants(proto), {}, 2 * SETTINGS[policy.name]["replan"]
+    kinds, folder = scripted.kinds_of(proto, stage, policy.name), WORK / "results" / "check3" / stage / policy.name
+    kinds = proto["more"][stage].get("check", {}).get(policy.name, kinds)
+    rows = [row for row in usable(proto, policy.name) if row["category"] in kinds]
+    checks[f"scenes of {len(rows)} of {len(kinds)} kinds of change can be used"] = len(rows) == len(kinds)
+    for row in rows:
+        paths = {}
+        for name, condition, unit in scripted.episodes_of(proto, policy.name, stage):
+            if unit["name"] != row["name"]:
+                continue
+            scripted.run_episode(policy, proto, tasks, plus, name, condition, row, folder, limit)
+            got = json.loads((folder / f"{name}.json").read_text())
+            size, paths[condition] = got["future"]["latent_change"], dict(np.load(folder / f"{name}.npz"))
+            checks[f"{name}, two calls, the two looks of the video are {size:.2f} apart"] = got["steps"] == limit and 0 < size < 10
+        plans = [path["own"][0] for path in paths.values()]
+        apart = max(float(np.nanmax(np.abs(p - plans[0]))) for p in plans)  # LingBot-VA's first chunk is shorter: the rest is empty
+        checks[f"{row['name']}: the same motion in all four, at most {apart:.2g} apart"] = bool(len(plans) == 4 and apart <= EXACT)
+        normal, original = paths["normal"], in_original_scene(policy, proto, tasks, plus, row, limit)
+        apart = max(float(np.abs(normal[k] - original[k]).max()) for k in ("commands", "eef", "objects"))
+        checks[f"{row['name']}: normal look on both sides gives the original scene's episode, at most {apart:.2g} apart"] = bool(
+            apart <= EXACT)
+        if policy.name == "lingbot_va":  # it has two memories if the live view is the changed one: in a scene without a change
+            for video in ("changed", "video_normal"):  # they must do what one memory does
+                same = in_original_scene(policy, proto, tasks, plus, row, limit, scripted.CONDITIONS[video])
+                apart = max(float(np.abs(same[k] - original[k]).max()) for k in ("commands", "eef", "objects"))
+                checks[f"{row['name']}: with two memories, but nothing changed ({video}), the same episode, at most {apart:.2g} apart"] = \
+                    bool(apart <= EXACT)
+    return checks
+
+
+def check_rest(policy, proto, tasks):
+    return check_scripted(policy, proto, tasks, "rest")
+
+
+def in_original_scene(policy, proto, tasks, plus, row, limit, looks=None):
+    """The same episode in the scene without its change: there the policy acts on a render of its own plan, as in part 2. With
+    ``looks`` it goes through the scripted look instead, although the changed and the normal look are the same here."""
+    scene, seed = views.open_pair(proto, tasks, plus, row, policy.name, twin=False)
+    words, seeds, state = scene.instruction, scene.seeds, plus[str(row["variant"])][1]()[0]
+    scene.close()
+    options = {"warmup": SETTINGS[policy.name]["wait"], "seed": seeds[0], "episode_seed": seeds[1]}
+    scene = Scene(tasks[row["task"]][0], state, **options)
+    scene.instruction = words  # LIBERO-Plus ends its instructions in the name of the change
+    try:
+        look, future = {}, success.PlanFuture(replan=SETTINGS[policy.name]["replan"])
+        if looks:
+            scene.twin = views.Twin(scene, tasks[row["task"]][0], state, **options)
+            scene.draw_here()
+            look, future = looks[1], scripted.ScriptedLook(*looks, replan=SETTINGS[policy.name]["replan"])
+        return episode(policy, scene, scene.warm, seed, look=look, future=future, limit=limit)[1]
+    finally:
+        scene.close()
+
+
+def check_bright(policy, proto, tasks):
+    """Two calls under every condition in one light scene. The motion is the same in all, the brightness is what it should be, and
+    where nothing is changed the episode is that of part 5."""
+    plus, checks, limit = variants(proto), {}, 2 * SETTINGS[policy.name]["replan"]
+    folder = WORK / "results" / "check3" / "bright" / policy.name
+    rows = [row for row in usable(proto, policy.name) if row["category"] == "Light Conditions"]
+    checks["a light scene can be used"] = len(rows) == 1
+    for row in rows:
+        paths, notes = {}, {}
+        for condition in bright.CONDITIONS:
+            name = f"{condition}/{row['name']}"
+            bright.run_episode(policy, proto, tasks, plus, name, condition, row, folder, limit)
+            got = json.loads((folder / f"{name}.json").read_text())
+            size, notes[condition], paths[condition] = got["future"]["latent_change"], got["future"]["brightness"], dict(np.load(folder / f"{name}.npz"))
+            changed = bright.CONDITIONS[condition][1] != 0
+            checks[f"{name}, two calls, the brightness changes the video by {size:.2f}"] = got["steps"] == limit and (0 < size < 10 if changed else size == 0)
+        apart = max(float(np.abs(p["own"][0] - paths["matched"]["own"][0]).max()) for p in paths.values())
+        checks[f"{row['name']}: the same motion in all, at most {apart:.2g} apart"] = bool(apart <= EXACT)
+        for side in ("video", "live"):
+            dark = [notes[c][side]["agentview"] for c in ("both_darker", "matched", "both_brighter")]
+            checks[f"{row['name']}: brightness of the {side} {dark[0]:.0f}, {dark[1]:.0f}, {dark[2]:.0f}"] = dark[0] < dark[1] < dark[2]
+        for mine, theirs in (("matched", "changed"), ("normal", "normal")):
+            scripted.run_episode(policy, proto, tasks, plus, f"part5_{theirs}/{row['name']}", theirs, row, folder, limit)
+            old = dict(np.load(folder / f"part5_{theirs}" / f"{row['name']}.npz"))
+            apart = max(float(np.abs(paths[mine][k] - old[k]).max()) for k in ("commands", "eef", "objects"))
+            checks[f"{row['name']}: {mine} is part 5's {theirs}, at most {apart:.2g} apart"] = bool(apart <= EXACT)
+    return checks
+
+
+CHECKS = {"late": check_late, "views": check_views, "partchunk": check_partchunk, "parts": check_parts, "scripted": check_scripted,
+          "rest": check_rest, "bright": check_bright}
 
 
 def report_path(stage, model):

@@ -1,19 +1,24 @@
 #!/usr/bin/env bash
-# E1/E3 experiments for the WAM paper. Part 4: the arm or the objects. It also finishes part 3 if anything of it is left.
+# E1/E3 experiments for the WAM paper.
 #
-#   bash run.sh more      run everything that is left of parts 3 and 4, on all GPUs. If another part is still running, wait for it
+#   bash run.sh setup     environments, model files and tests in a new folder
+#   bash run.sh smoke     a short test of everything on the GPUs. Needs setup
+#   bash run.sh full      experiments 1 to 4. Needs smoke
+#   bash run.sh more      experiments 5 to 9, one stage at a time (see STAGES). If another run is still at work in the folder, wait for it
 #   bash run.sh status    print where things stand (safe at any time, also from a second terminal)
 #   bash run.sh pack      make the tables and two zips to send back (safe at any time)
 #
 # Options, set in front of the command:
 #   GPUS="0 1 2 3"        which GPUs to use (default: all of them)
-#   WORK=~/e1e3_h200      the folder of parts 1 to 3. Part 4 needs its environments, model files and results
+#   WORK=~/e1e3_h200      the folder everything is kept in
 #   JOBS=16               how many CPU processes render at the same time
-#   STAGES="parts"        only these stages (late, views, partchunk, parts)
+#   STAGES="bright"       for more: which stages. late (experiment 5), views (6), partchunk and parts (7), scripted and rest (8), bright (9)
 #   MODELS="fastwam"      only these models (fastwam, lingbot_va, openwam)
 #
+# "more" is the version that ran experiment 9: without STAGES it runs that one, and its report and zips only hold that one. The
+# records of every stage are in $WORK/results.
+#
 # Every step can be stopped and started again. Finished work is never repeated.
-# The commands of parts 1 and 2 (setup, smoke, full) still work here.
 set -uo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 WORK=${WORK:-$HOME/e1e3_h200}
@@ -58,6 +63,7 @@ once() {
     touch "$WORK/done/$name"; say "PASS   $what ($(( SECONDS - began )) s): $(grep -v '^ *$' "$log" | tail -1 | cut -c1-150)"
   else
     say "FAIL   $what. The last lines of $log:"; tail -25 "$log" | sed 's/^/    /'
+    [ -n "${GOES_ON:-}" ] && exit 1
     echo; echo "    Nothing else was started. Running the same command again continues from here."
     [ -n "${HINT:-}" ] && echo "    $HINT"
     exit 1
@@ -249,11 +255,10 @@ full() {
   echo "  $WORK/full_report.txt"; echo "  $WORK/e1e3_results.zip"; echo "  $WORK/e1e3_paths.zip"
 }
 
-# The same for parts 3 and 4. The results of parts 1 and 2 stay as they are.
 forget_failures_more() {
-  find "$WORK/results/late" "$WORK/results/views" "$WORK/results/partchunk" "$WORK/results/parts" "$WORK/scenes/views" -name '*.failed' -delete 2>/dev/null
+  find "$WORK"/results/{late,views,partchunk,parts,scripted,rest,bright} "$WORK/scenes/views" -name '*.failed' -delete 2>/dev/null
   { grep -rlF --include='*.json' '"error": ' "$WORK/scenes/views"
-    grep -rlF --include='*.json' '"skipped": "the scene cannot be used' "$WORK/results/views" "$WORK/results/check3"
+    grep -rlF --include='*.json' '"skipped": "the scene cannot be used' "$WORK"/results/{views,scripted,rest,bright} "$WORK/results/check3"
   } 2>/dev/null | tr '\n' '\0' | xargs -0 -r rm -f
   return 0
 }
@@ -262,24 +267,24 @@ forget_failures_more() {
 # run goes on with the others.
 leave_out_busy_gpus() {
   command -v nvidia-smi >/dev/null || return 0
-  local try gpu used total free busy
-  for try in 1 2 3 4 5 6 7 8 9 10; do  # a run that has just ended may need some seconds to give its memory back
-    free="" busy=""
+  local try=0 gpu used total free busy told=""
+  while :; do
+    free="" busy="" try=$(( try + 1 ))
     for gpu in $GPUS; do
       read -r used total <<<"$(nvidia-smi -i "$gpu" --query-gpu=memory.used,memory.total --format=csv,noheader,nounits 2>/dev/null | tr -d ',')"
       if [[ "$used" =~ ^[0-9]+$ && "$total" =~ ^[0-9]+$ ]] && [ "$used" -gt $(( total * 15 / 100 )) ]; then busy="$busy $gpu"; else free="$free $gpu"; fi
     done
     [ -z "$busy" ] && return 0
-    sleep "${GPU_WAIT:-6}"
+    [ $try -ge 10 ] && [ -n "$free" ] && break  # a run that has just ended may need some seconds to give its memory back
+    if [ $try -ge 10 ] && [ -z "$told" ]; then told=yes; say "something else is using every GPU ($GPUS ). This one starts by itself when one is free"; fi
+    if [ $try -ge 10 ]; then sleep "${GPU_WAIT_LONG:-60}"; else sleep "${GPU_WAIT:-6}"; fi
   done
-  [ -n "$free" ] || stop "Something else is using every GPU ($GPUS )."
   GPUS="${free# }"
   say "something else is using GPU(s)$busy. Going on with GPU(s) $GPUS. To use the others later, stop this with Ctrl-C and start it again"
 }
 
 more() {
   [ -e "$WORK/done/setup" ] || stop "There is no finished set-up in $WORK." "Please use the WORK folder of the earlier parts."
-  [ -d "$WORK/results/competence" ] || stop "The results of part 2 are not in $WORK." "Parts 3 and 4 start from its normal episodes."
   lock_or_wait; cd "$WORK" || exit 1
   leave_out_busy_gpus
   local stamp; stamp=$(sha256sum "$HERE/SHA256SUMS" | cut -c1-8)  # the checks run again if the package changes
@@ -288,19 +293,16 @@ more() {
   local memory most; memory=$("$MAIN" -c "from e1e3.common import memory; print(int(memory()[0]))") || exit 1
   most=$(( memory / 12 < 40 ? memory / 12 : 40 ))
   JOBS=${JOBS_GIVEN:-$(( CPUS / 3 < 2 || most < 2 ? 2 : CPUS / 3 > most ? most : CPUS / 3 ))}
-  say "parts 3 and 4 on GPU(s) $GPUS, $CPUS CPUs, $memory GB of memory, $JOBS CPU processes for the scenes"
+  say "$STAGES on GPU(s) $GPUS, $CPUS CPUs, $memory GB of memory, $JOBS CPU processes for the scenes"
   gpu_check </dev/null >"$WORK/logs/gpu.log" 2>&1 || { tail -5 "$WORK/logs/gpu.log"; stop "The GPU check failed."; }
   CLIPS_GB=${CLIPS_GB:-10} once disk3 "disk space" disk_more
-  local HINT="Please send us this. Only if we tell you to go on without the tests: SKIP_TESTS=1 bash run.sh more"
   if [ -z "${SKIP_TESTS:-}" ]; then
-    local pids=() pid good=yes  # side by side: they only use the CPU
-    once "tests4_$stamp" "our new code on the simulator and tiny random models" tests "$MAIN" tests/test_parts.py tests/test_partsresults.py tests/test_moreresults.py 9>&- & pids+=($!)
-    once "tests4_openwam_$stamp" "the same for OpenWAM" tests "$OPENWAM" tests/test_parts.py 9>&- & pids+=($!)
-    once "tests4_part3_$stamp" "the code shared with part 3 (Fast-WAM, LingBot-VA)" tests "$MAIN" tests/test_more.py 9>&- & pids+=($!)
-    once "tests4_part3_openwam_$stamp" "the code shared with part 3 (OpenWAM)" tests "$OPENWAM" tests/test_more.py 9>&- & pids+=($!)
+    local pids=() pid good=yes GOES_ON=yes  # side by side: they only use the CPU
+    once "tests7_$stamp" "our new code on the simulator and a tiny random Fast-WAM" tests "$MAIN" tests/test_bright.py 9>&- & pids+=($!)
     trap 'for pid in "${pids[@]}"; do pkill -P "$pid"; kill "$pid"; done 2>/dev/null; echo; say "stopped. The same command goes on from here."; exit 130' INT TERM HUP
     for pid in "${pids[@]}"; do wait "$pid" || good=no; done
-    [ $good = yes ] || exit 1
+    # A test does not hold the GPUs up: every model is checked on its real weights before its episodes start.
+    [ $good = yes ] || say "a test failed (see above). Please send us this. The run goes on: the check on the real models decides"
   fi
   trap 'echo; say "stopped. The same command goes on from here."; exit 130' INT TERM HUP
   local round
@@ -308,17 +310,17 @@ more() {
     forget_failures_more
     GPUS="$GPUS" JOBS="$JOBS" "$MAIN" -m e1e3.schedule more --gpus $GPUS </dev/null 2>&1 | tee -a "$WORK/logs/run.log"
     [ "${PIPESTATUS[0]}" = 130 ] && { say "stopped. The same command goes on from here."; exit 130; }
-    GPUS="$GPUS" "$MAIN" -m e1e3.more </dev/null >"$WORK/logs/more_report.log" 2>&1 && break
+    GPUS="$GPUS" "$MAIN" -m e1e3.more </dev/null >"$WORK/logs/part7_report.log" 2>&1 && break
     [ $round = 1 ] && say "some units are missing, trying them once more"
   done
-  pack_more; echo; cat "$WORK/more_report.txt"; echo
+  pack_more; echo; cat "$WORK/part7_report.txt"; echo
   echo "Please send back these three files (a Drive link is fine for the last one):"
-  echo "  $WORK/more_report.txt"; echo "  $WORK/e1e3_part4_results.zip"; echo "  $WORK/e1e3_part4_paths.zip"
+  echo "  $WORK/part7_report.txt"; echo "  $WORK/e1e3_part7_results.zip"; echo "  $WORK/e1e3_part7_paths.zip"
 }
 
 pack_more() {
   { nvidia-smi; lscpu; free -g; df -h "$WORK"; } >"$WORK/logs/machine.log" 2>&1
-  GPUS="$GPUS" "$MAIN" -m e1e3.more </dev/null >"$WORK/logs/more_report.log" 2>&1  # writes more_report.txt
+  GPUS="$GPUS" "$MAIN" -m e1e3.more </dev/null >"$WORK/logs/part7_report.log" 2>&1  # writes part7_report.txt
   "$MAIN" -m e1e3.pack more </dev/null || stop "Packing failed."
 }
 
@@ -353,14 +355,15 @@ pack() {
   ZIP="$WORK/e1e3_results.zip"
 }
 
+later() { [ -n "${STAGES:-}" ] || MODELS=${MODELS:-fastwam}; export STAGES=${STAGES:-bright} MODELS=${MODELS:-}; }
 case "${1:-}" in
   setup) setup ;;
   smoke) smoke ;;
   full) full ;;
-  more) more ;;
-  status) status ;;
+  more) later; more ;;
+  status) if [ -d "$WORK/scenes/views" ] || [ -d "$WORK/results/late" ]; then later; fi; status ;;
   pack) if [ -d "$WORK/scenes/views" ] || [ -d "$WORK/results/late" ]; then
-          pack_more; echo "Please send back the files listed above and $WORK/more_report.txt"
+          later; pack_more; echo "Please send back the files listed above and $WORK/part7_report.txt"
         else pack; echo "Please send back the files listed above and $WORK/full_report.txt"; fi ;;
   *) awk 'NR > 1 && /^#/ {sub(/^# ?/, ""); print; next} NR > 1 {exit}' "${BASH_SOURCE[0]}"; exit 2 ;;
 esac

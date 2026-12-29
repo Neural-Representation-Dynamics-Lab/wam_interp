@@ -104,7 +104,7 @@ def full(gpus):
 
 
 def more(gpus):
-    """Part 3."""
+    """Parts 3 to 6, one at a time."""
     from .more import jobs
 
     return jobs(gpus)
@@ -204,7 +204,7 @@ def main():
     def finish(job, state, minutes=0.0, gpu=None):
         results[job.name] = state
         details[job.name] = {"state": state, "minutes": minutes, "gpu": gpu, "load": os.getloadavg()[1]}
-        write_json(WORK / "results" / f"{args.plan}_jobs.json", details)
+        write_json(WORK / "results" / f"{'part7' if args.plan == 'more' else args.plan}_jobs.json", details)
 
     while waiting or running:
         for job in list(waiting):

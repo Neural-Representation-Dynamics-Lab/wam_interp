@@ -66,13 +66,14 @@ class PlanFuture:
         size, steps = FORMATS[policy.form]
         steps = [s for s in steps if 0 < s <= len(commands)]
         start, frames = scene.save(), []
+        spoil = (lambda images, seed: images) if look.get("normal") else scene.spoil  # the normal look has no sensor noise
         if offset is not None:
             commands = shifted(scene, commands, offset, self.ramp)
         shoot = lambda: frames.append(scene.shots({"x": (look, size)})["x"])
         for i, command in enumerate(commands, 1):
             scene.step(command, shoot if i in steps else None)
         scene.load(start)
-        frames = [zero, *[scene.spoil(f, seed + 104729 * (k + 1)) for k, f in enumerate(frames)]]
+        frames = [zero, *[spoil(f, seed + 104729 * (k + 1)) for k, f in enumerate(frames)]]
         return {camera: np.stack([f[camera] for f in frames]) for camera in CAMERAS}
 
     def saw(self, images):

@@ -13,7 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import partsresults
+from . import partsresults, scriptedresults
 from .common import WORK, write_json
 from .results import MATTERS, NAMES, Start, boot, competence, holm, paired, shown, target_effects
 
@@ -178,6 +178,7 @@ def text_of(model, out):
             if "imagined frames brighter by" in r:
                 lines.append(f"     imagined frames brighter than the live one by {100 * r['imagined frames brighter by']:+.1f}%")
     lines += partsresults.text_of(out.get("partchunk"), out.get("parts"))
+    lines += scriptedresults.text_of(out.get("scripted"))
     lines += [f"could not be read: {error}" for error in out["errors"]]
     return lines
 
@@ -186,9 +187,10 @@ def read(folder, strict=False):
     """{model: tables} of a results folder. A stage that cannot be read is named and does not hide the others."""
     out = {}
     for model in NAMES:
-        found, errors = dict.fromkeys(("late", "views", "partchunk", "parts")), []
-        for stage, call in (("late", late), ("views", views), ("partchunk", partsresults.chunk), ("parts", partsresults.full)):
-            if (folder / stage / model).is_dir():
+        found, errors = dict.fromkeys(("late", "views", "partchunk", "parts", "scripted")), []
+        for stage, call in (("late", late), ("views", views), ("partchunk", partsresults.chunk), ("parts", partsresults.full),
+                            ("scripted", scriptedresults.scripted)):
+            if (folder / stage / model).is_dir() or (stage == "scripted" and (folder / "rest" / model).is_dir()):
                 try:
                     found[stage] = call(folder, model)
                 except Exception as error:

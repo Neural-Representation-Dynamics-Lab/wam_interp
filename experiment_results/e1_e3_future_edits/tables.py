@@ -12,6 +12,7 @@ import os
 import re
 import sys
 import tempfile
+import types
 from pathlib import Path
 
 import numpy as np
@@ -21,7 +22,11 @@ for name in ("E1E3_TINY", "EXTRA", "E1E3_WORK"):  # settings of the runner that 
     os.environ.pop(name, None)
 sys.path.insert(0, str(HERE / "code"))
 sys.dont_write_bytecode = True
-from e1e3 import moreresults, results  # noqa: E402
+try:
+    import mujoco  # noqa: F401
+except ImportError:  # one of the modules below imports it, but the analysis never uses it
+    sys.modules["mujoco"] = types.ModuleType("mujoco")
+from e1e3 import brightresults, moreresults, results, scriptedresults  # noqa: E402
 
 NAMES = {"fastwam": "Fast-WAM", "lingbot_va": "LingBot-VA", "openwam": "OpenWAM"}
 MODELS = tuple(NAMES)
@@ -57,7 +62,7 @@ def spread_paths(source, folder):
 def unpack(work):
     """The folder of this pull request -> ``work``/<stage>/<model>/..., as the analysis reads it."""
     for number, stage in (("1_competence", "competence"), ("4_edited_future_episodes", "success"), ("6_normal_view", "views"),
-                          ("7_arm_or_objects", "parts")):
+                          ("7_arm_or_objects", "parts"), ("8_same_motion", "scripted"), ("9_brightness", "bright")):
         for source in sorted((HERE / number / "episodes").glob("*/*.json")):
             spread(source, work / stage / source.parent.name / source.stem)
     for model in MODELS:
@@ -76,6 +81,59 @@ def unpack(work):
                 ends = np.cumsum(data["length"])
                 for name, one in zip(data["episodes"], np.split(data["eef"], ends[:-1])):
                     np.savez(work / "success" / model / "unedited" / f"{name}.npz", eef=one)
+
+
+# --- comparisons that were added after the results were known (experiments 8 and 9) -------------------------------------
+def solved(rows, condition, name):
+    return float(rows[condition][name]["success"])
+
+
+def compare(one, others, names, episode):
+    """``one`` minus the mean of ``others``, given as (records, condition), on the same episodes. Intervals as everywhere else."""
+    return results.boot(*scriptedresults.scenes([(episode(n), solved(*one, n) - np.mean([solved(*o, n) for o in others])) for n in names]))
+
+
+def added_later(work):
+    """What the protocols did not plan. -> {model: numbers} for experiment 8, and the numbers for experiment 9."""
+    out = {}
+    for m in MODELS:
+        drawn, own = scriptedresults.outcomes(work / "scripted" / m), scriptedresults.outcomes(work / "views" / m)
+        episode = lambda n: drawn["normal"][n]["episode"]
+        of = lambda kind: [n for n in sorted(drawn["normal"]) if kind in (scriptedresults.ALL, episode(n)["category"])]
+        out[m] = {"drawn video minus own video, normal look on both": {
+            kind: compare((drawn, "normal"), [(own, "both_normal")], of(kind), episode) for _, kind in KINDS}}
+        camera = of("Camera Viewpoints")
+        out[m]["camera, shifted video on a normal live view"] = {
+            "minus normal video, normal live view": compare((drawn, "live_normal"), [(drawn, "normal")], camera, episode),
+            "minus shifted video, shifted live view": compare((drawn, "live_normal"), [(drawn, "changed")], camera, episode)}
+        ends = {}
+        for n in drawn["normal"]:
+            if episode(n)["task"] == 4:
+                long = " view " in drawn["normal"][n]["instruction"]
+                row = ends.setdefault("long ending" if long else "short ending", {"episodes": 0, "drawn video": 0, "own video": 0})
+                row["episodes"] += 1
+                row["drawn video"] += int(solved(drawn, "normal", n))
+                row["own video"] += int(solved(own, "both_normal", n))
+        out[m]["task 4, normal look on both, by the ending of the instruction"] = ends
+    rows, before = scriptedresults.outcomes(work / "bright" / "fastwam"), scriptedresults.outcomes(work / "scripted" / "fastwam")
+    names, episode = sorted(rows["matched"]), lambda n: rows["matched"][n]["episode"]
+    tasks = {}
+    for t in sorted({episode(n)["task"] for n in names}):
+        here = [n for n in names if episode(n)["task"] == t]
+        cut = [rows["beyond_normal"][n]["future"]["brightness"]["white_or_black"]["agentview"] for n in here]
+        tasks[t] = {"episodes": len(here), "solved": {c: int(sum(solved(rows, c, n) for n in here)) for c in brightresults.CONDITIONS},
+                    "front picture cut off in beyond_normal": float(np.mean(cut))}
+    repeats = [(rows, "matched", "changed"), (rows, "normal", "normal")]
+    return out, {
+        "experiment 8's video with normal light": {
+            "success": float(np.mean([solved(before, "video_normal", n) for n in names])),
+            "minus brighter_video": compare((before, "video_normal"), [(rows, "brighter_video")], names, episode)},
+        "beyond_normal minus normal": compare((rows, "beyond_normal"), [(rows, "normal")], names, episode),
+        "beyond_normal minus both_brighter": compare((rows, "beyond_normal"), [(rows, "both_brighter")], names, episode),
+        "episodes that repeat experiment 8 exactly": {f"{a} = {b}": sum(
+            (x[a][n]["success"], x[a][n]["steps"], x[a][n]["closings"]) == (before[b][n]["success"], before[b][n]["steps"], before[b][n]["closings"])
+            for n in names) for x, a, b in repeats},
+        "per task": tasks}
 
 
 # --- numbers as text ----------------------------------------------------------------------------------------------------
@@ -117,8 +175,9 @@ PARTS = [("As it was", "plain"), ("`no_arm`", "no_arm"), ("`no_objects`", "no_ob
          ("`objects_frozen`", "objects_frozen"), ("`all_frozen`", "all_frozen"), ("The model's own future", "own")]
 
 
-def tables(one, two):
-    """{(README, name): table}. one, two: the summaries of results.py and moreresults.py."""
+def tables(one, two, light, later, later_light):
+    """{(README, name): table}. one, two, light: the summaries of results.py, moreresults.py and brightresults.py. The rest was
+    added later."""
     out = {}
 
     def competence(m, key):
@@ -220,7 +279,48 @@ def tables(one, two):
         "the objects", "the arm", "the arm's motion", "the contradiction")], lambda m, k: word(whole(m)["verdicts"][k]))
     for point in ("reach", "carry"):
         out["7_arm_or_objects", point] = by_model("Share of the way shown that the hand goes", PARTS,
-                                                 lambda m, k: share(two[m]["partchunk"][point]["way"][k]))
+                                                                                      lambda m, k: share(two[m]["partchunk"][point]["way"][k]))
+
+    ways, rows, effects, sides = scriptedresults.WAYS, [], [], []
+    for m in MODELS:
+        for name, key in KINDS:
+            t = two[m]["scripted"]["kinds"][key]
+            judged = lambda k: points(t[k]) + (f": {v['verdict']} (p {v['holm_p']:.2g})" if (v := t.get("verdicts", {}).get(k)) else "")
+            rows.append([NAMES[m], name, t["episodes"], *(percent(t["success"][w]) for w in ways)])
+            effects.append([NAMES[m], name, judged(scriptedresults.MISMATCH), judged(scriptedresults.LOOK), judged(scriptedresults.RIGHT)])
+            sides.append([NAMES[m], name, points(t["only the video normal, against both changed"]),
+                          points(t["only the video changed, against both normal"]), points(t["own video"][scriptedresults.MISMATCH])])
+    out["8_same_motion", "success"] = grid(["Model", "Change", "Episodes per condition", *(f"`{w}`" for w in ways)], rows)
+    out["8_same_motion", "effects"] = grid(["Model", "Change", "Mismatch", "Changed look on both sides", "Right motion instead of its own"], effects)
+    out["8_same_motion", "sides"] = grid(["Model", "Change", "`video_normal` - `changed`", "`live_normal` - `normal`", "Mismatch with its own video (experiment 6)"], sides)
+    camera = lambda m, k: points(later[m]["camera, shifted video on a normal live view"][k])
+    out["8_same_motion", "camera"] = by_model("Camera: `live_normal`, in points", [
+        ("minus `normal` (same live view, normal video)", "minus normal video, normal live view"),
+        ("minus `changed` (same kind of video, live view shifted too)", "minus shifted video, shifted live view")], camera)
+    out["8_same_motion", "drawn"] = by_model("Drawn video minus own video, normal look on both sides", KINDS,
+                                             lambda m, k: points(later[m]["drawn video minus own video, normal look on both"][k]))
+    ends = lambda m, k: later[m]["task 4, normal look on both, by the ending of the instruction"][k[0]]
+    out["8_same_motion", "endings"] = by_model("Task 4, normal look on both sides, solved", [
+        (f"{b[0].upper() + b[1:]}, {a}", (a, b)) for b in ("drawn video", "own video") for a in ("short ending", "long ending")],
+        lambda m, k: f"{ends(m, k)[k[1]]} of {ends(m, k)['episodes']}")
+
+    looks = {"matched": ("dark", "dark"), "brighter_video": ("one step up", "dark"), "darker_video": ("one step down", "dark"),
+             "darker_live": ("dark", "one step down"), "both_darker": ("one step down", "one step down"), "normal": ("normal", "normal"),
+             "beyond_normal": ("one step up", "normal"), "both_brighter": ("one step up", "one step up")}
+    out["9_brightness", "success"] = grid(["Condition", "Video", "Live view", "Solved"], [
+        [f"`{c}`", *looks[c], percent(v)] for c, v in light["success"].items()])
+    names = {k: f"`{a}` - " + (f"mean(`{b[0]}`, `{b[1]}`)" if len(b) > 1 else f"`{b[0]}`") for k, (a, b) in {
+        **brightresults.TESTS, **brightresults.CONTROLS}.items()}
+    out["9_brightness", "tests"] = grid(["Main test", "What it asks", "Points", "Verdict"], [
+        [names[k], k[0].upper() + k[1:], points(ci), word(light["verdicts"][k])] for k, ci in light["tests"].items()])
+    out["9_brightness", "controls"] = grid(["No mismatch", "Points"], [[names[k], points(ci)] for k, ci in light["controls"].items()])
+    out["9_brightness", "tasks"] = grid(["Task", "Episodes", *(f"`{c}`" for c in light["success"]), "Front picture cut off in `beyond_normal`"], [
+        [t, r["episodes"], *r["solved"].values(), f"{100 * r['front picture cut off in beyond_normal']:.0f}%"] for t, r in later_light["per task"].items()])
+    plain = later_light["experiment 8's video with normal light"]
+    out["9_brightness", "light"] = grid(["Video on the dark live view", "Solved"], [
+        ["`matched`: dark", percent(light["success"]["matched"])], ["`brighter_video`: dark, made as bright as normal", percent(light["success"]["brighter_video"])],
+        ["Experiment 8's `video_normal`: the scene's real normal light", percent(plain["success"])],
+        ["The last minus the second, in points", points(plain["minus brighter_video"])]])
     return out
 
 
@@ -240,6 +340,7 @@ def main():
         work = Path(folder)
         unpack(work)
         one, two = results.read(work, strict=True), moreresults.read(work, strict=True)
+        light, (later, later_light) = brightresults.bright(work, "fastwam"), added_later(work)
     files = {HERE / folder / "results.json": json.dumps({m: pick(m) for m in MODELS if pick(m)}, indent=1, default=float) + "\n"
              for folder, pick in {
                  "1_competence": lambda m: one[m]["competence"],
@@ -247,8 +348,10 @@ def main():
                  "3_grasp_side": lambda m: {**one[m]["grasps"], "verdict": one[m]["verdicts"]["grasp side"]},
                  "4_edited_future_episodes": lambda m: one[m]["success"],
                  "5_later_start": lambda m: two[m]["late"], "6_normal_view": lambda m: two[m]["views"],
-                 "7_arm_or_objects": lambda m: {"full episodes": two[m]["parts"], "one chunk": two[m]["partchunk"]}}.items()}
-    for (folder, name), table in tables(one, two).items():
+                 "7_arm_or_objects": lambda m: {"full episodes": two[m]["parts"], "one chunk": two[m]["partchunk"]},
+                 "8_same_motion": lambda m: {**two[m]["scripted"], "added later": later[m]},
+                 "9_brightness": lambda m: {**light, "added later": later_light} if m == "fastwam" else None}.items()}
+    for (folder, name), table in tables(one, two, light, later, later_light).items():
         path = HERE / folder / "README.md"
         files[path] = fill(files.get(path) or path.read_text(), name, table)
     changed = [p for p, text in files.items() if not p.exists() or p.read_text() != text]

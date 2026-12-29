@@ -1,0 +1,104 @@
+{
+ "what": "MECH3 (seed 48) and MECH3S (seed 49) pooled: units = seed x start (100), mean and 95% percentile interval from 10,000 bootstrap draws over the 10 tasks (each task's starts from both seeds kept together, seed 0). Labels: lower/higher if the interval clears -0.10/+0.10, same if inside, else inconclusive. Arms: N16/E16 = normal/early re-timed own future, replan 16; N32/E32 = the same, replan 32. Contrasts: d16 = E16 - N16 (moving half alone), dHE = E32 - E16 (adding the held half), d32 = E32 - N32. Output of mech3_pool.py rerun 2026-12-18, values rounded to 3 decimals as printed.",
+ "units": 100,
+ "s_N16": {
+  "mean_ci95": [
+   0.99,
+   0.97,
+   1.0
+  ]
+ },
+ "s_E16": {
+  "mean_ci95": [
+   0.63,
+   0.46,
+   0.77
+  ]
+ },
+ "s_N32": {
+  "mean_ci95": [
+   0.99,
+   0.97,
+   1.0
+  ]
+ },
+ "s_E32": {
+  "mean_ci95": [
+   0.42,
+   0.22,
+   0.62
+  ]
+ },
+ "d16": {
+  "mean_ci95": [
+   -0.36,
+   -0.53,
+   -0.21
+  ],
+  "label": "lower",
+  "mcnemar_pooled": {
+   "E16_only": 1,
+   "N16_only": 37,
+   "p": 2.837623469531536e-10,
+   "note": "exact McNemar on discordant seed x start units; cross-check only (ignores task clustering and the pairing of a start across seeds)"
+  },
+  "per_seed_discordant": {
+   "48": {
+    "E16_only": 1,
+    "N16_only": 16
+   },
+   "49": {
+    "E16_only": 0,
+    "N16_only": 21
+   }
+  }
+ },
+ "dHE": {
+  "mean_ci95": [
+   -0.21,
+   -0.31,
+   -0.12
+  ],
+  "label": "lower",
+  "mcnemar_pooled": {
+   "E32_only": 7,
+   "E16_only": 28,
+   "p": 0.0005082604475319386,
+   "note": "exact McNemar on discordant seed x start units; cross-check only (ignores task clustering and the pairing of a start across seeds)"
+  },
+  "per_seed_discordant": {
+   "48": {
+    "E32_only": 3,
+    "E16_only": 14
+   },
+   "49": {
+    "E32_only": 4,
+    "E16_only": 14
+   }
+  }
+ },
+ "d32": {
+  "mean_ci95": [
+   -0.57,
+   -0.76,
+   -0.38
+  ],
+  "label": "lower",
+  "mcnemar_pooled": {
+   "E32_only": 0,
+   "N32_only": 57,
+   "p": 1.3877787807814457e-17,
+   "note": "exact McNemar on discordant seed x start units; cross-check only (ignores task clustering and the pairing of a start across seeds)"
+  },
+  "per_seed_discordant": {
+   "48": {
+    "E32_only": 0,
+    "N32_only": 27
+   },
+   "49": {
+    "E32_only": 0,
+    "N32_only": 30
+   }
+  }
+ }
+}

@@ -19,6 +19,8 @@ The main design rule is: **a benchmark evaluator controls the benchmark; a model
 
 The [E1 and E3 results](experiment_results/e1_e3_future_edits) show which parts of the imagined future Fast-WAM, LingBot-VA and OpenWAM act on, in nine experiments.
 
+The [E9 analysis](experiment_results/e9_shift_types) compares seven types of shift by how much four models lose without their future.
+
 The [E1 obstacle results](docs/e1_obstacles_result.md) cover the five backends, the independent sign check, and the native avoidance pilot.
 
 E1 research tooling now has a [modular handoff](docs/e1_multimodel.md),
